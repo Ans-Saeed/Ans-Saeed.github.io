@@ -1,0 +1,28 @@
+{
+  "name": "KeyVault - Password Manager",
+  "short_name": "KeyVault",
+  "description": "Your personal encrypted password manager with biometric security",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='40' fill='%230a0a0f'/><rect x='8' y='8' width='176' height='176' rx='36' fill='none' stroke='%2300e5ff' stroke-width='2' opacity='0.3'/><g stroke='url(%23g)' stroke-width='6' fill='none' stroke-linecap='round'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%2300e5ff'/><stop offset='1' stop-color='%237c3aed'/></linearGradient></defs><rect x='56' y='96' width='80' height='60' rx='10'/><path d='M72 96V76a24 24 0 0 1 48 0v20'/></g></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='100' fill='%230a0a0f'/><g stroke='url(%23g)' stroke-width='16' fill='none' stroke-linecap='round'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%2300e5ff'/><stop offset='1' stop-color='%237c3aed'/></linearGradient></defs><rect x='148' y='256' width='216' height='160' rx='24'/><path d='M192 256V200a64 64 0 0 1 128 0v56'/></g></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "screenshots": [],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

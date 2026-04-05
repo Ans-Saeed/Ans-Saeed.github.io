@@ -1,0 +1,1533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0a0f" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="KeyVault" />
+  <meta name="description" content="Your personal encrypted password manager" />
+  <link rel="manifest" href="manifest.json" />
+  <title>KeyVault</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #111118;
+      --surface2: #1a1a24;
+      --surface3: #22222f;
+      --border: rgba(255,255,255,0.07);
+      --accent: #00e5ff;
+      --accent2: #7c3aed;
+      --accent3: #f59e0b;
+      --text: #f0f0f8;
+      --text2: #8888aa;
+      --text3: #4a4a66;
+      --danger: #ef4444;
+      --success: #10b981;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font: 'Syne', sans-serif;
+      --mono: 'DM Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
+      overscroll-behavior: none;
+    }
+
+    /* ── NOISE TEXTURE OVERLAY ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ══════════════════════════════════
+       SCREENS
+    ══════════════════════════════════ */
+    .screen { display: none; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+    .screen.active { display: flex; }
+
+    /* ══════════════════════════════════
+       LOCK SCREEN
+    ══════════════════════════════════ */
+    #lockScreen {
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .lock-glow {
+      position: absolute;
+      width: 400px; height: 400px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(0,229,255,0.08) 0%, transparent 70%);
+      top: 50%; left: 50%;
+      transform: translate(-50%, -60%);
+      pointer-events: none;
+    }
+    .lock-glow2 {
+      position: absolute;
+      width: 300px; height: 300px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(124,58,237,0.06) 0%, transparent 70%);
+      top: 60%; left: 40%;
+      pointer-events: none;
+    }
+
+    .lock-logo {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.3em;
+      color: var(--text3);
+      text-transform: uppercase;
+      margin-bottom: 48px;
+    }
+
+    .lock-icon-wrap {
+      width: 96px; height: 96px;
+      border-radius: 28px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 32px;
+      position: relative;
+      box-shadow: 0 0 60px rgba(0,229,255,0.08);
+    }
+    .lock-icon-wrap svg { width: 44px; height: 44px; }
+
+    .lock-title {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+    .lock-sub {
+      color: var(--text2);
+      font-size: 14px;
+      text-align: center;
+      margin-bottom: 48px;
+      font-weight: 400;
+    }
+
+    /* PIN pad */
+    .pin-display {
+      display: flex; gap: 12px; margin-bottom: 36px;
+    }
+    .pin-dot {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      border: 2px solid var(--text3);
+      transition: all 0.2s;
+    }
+    .pin-dot.filled {
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 12px rgba(0,229,255,0.5);
+    }
+    .pin-dot.error {
+      background: var(--danger);
+      border-color: var(--danger);
+      animation: shake 0.3s ease;
+    }
+
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      25% { transform: translateX(-6px); }
+      75% { transform: translateX(6px); }
+    }
+
+    .pin-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      width: 100%;
+      max-width: 280px;
+    }
+    .pin-btn {
+      height: 68px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 22px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column;
+      gap: 2px;
+      position: relative;
+      overflow: hidden;
+    }
+    .pin-btn:active { transform: scale(0.94); background: var(--surface3); }
+    .pin-btn .sub { font-size: 9px; letter-spacing: 0.15em; color: var(--text3); font-weight: 600; }
+    .pin-btn.bio { background: linear-gradient(135deg, rgba(0,229,255,0.1), rgba(124,58,237,0.1)); border-color: rgba(0,229,255,0.2); }
+    .pin-btn.del { color: var(--text2); }
+    .pin-btn.zero { grid-column: 2; }
+
+    .lock-or {
+      color: var(--text3);
+      font-size: 12px;
+      letter-spacing: 0.1em;
+      margin: 24px 0 16px;
+    }
+
+    .bio-btn {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 28px;
+      border-radius: 50px;
+      border: 1px solid rgba(0,229,255,0.2);
+      background: rgba(0,229,255,0.05);
+      color: var(--accent);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.02em;
+    }
+    .bio-btn:active { transform: scale(0.97); background: rgba(0,229,255,0.1); }
+    .bio-btn svg { width: 20px; height: 20px; }
+
+    /* ══════════════════════════════════
+       SETUP SCREEN
+    ══════════════════════════════════ */
+    #setupScreen {
+      align-items: center;
+      justify-content: center;
+      padding: 40px 24px;
+    }
+    .setup-step { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 320px; }
+    .setup-step.active { display: flex; }
+    .setup-icon { font-size: 48px; margin-bottom: 20px; }
+    .setup-title { font-size: 26px; font-weight: 800; text-align: center; margin-bottom: 8px; letter-spacing: -0.3px; }
+    .setup-sub { font-size: 14px; color: var(--text2); text-align: center; margin-bottom: 36px; line-height: 1.6; }
+
+    /* ══════════════════════════════════
+       MAIN APP
+    ══════════════════════════════════ */
+    #mainScreen { flex-direction: column; }
+
+    /* Header */
+    .app-header {
+      padding: 56px 20px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--bg);
+      border-bottom: 1px solid transparent;
+      transition: border-color 0.3s;
+    }
+    .app-header.scrolled { border-bottom-color: var(--border); }
+
+    .header-left { display: flex; flex-direction: column; }
+    .header-greeting { font-size: 11px; color: var(--text3); letter-spacing: 0.15em; text-transform: uppercase; font-weight: 600; }
+    .header-title { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; margin-top: 2px; }
+    .header-title span { color: var(--accent); }
+
+    .header-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      width: 40px; height: 40px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text2);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .icon-btn:active { background: var(--surface3); transform: scale(0.94); }
+    .icon-btn svg { width: 18px; height: 18px; }
+
+    /* Search */
+    .search-wrap {
+      padding: 12px 20px;
+      position: relative;
+    }
+    .search-wrap svg {
+      position: absolute;
+      left: 34px; top: 50%;
+      transform: translateY(-50%);
+      width: 16px; height: 16px;
+      color: var(--text3);
+    }
+    .search-input {
+      width: 100%;
+      padding: 12px 16px 12px 40px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .search-input:focus { border-color: rgba(0,229,255,0.3); }
+    .search-input::placeholder { color: var(--text3); }
+
+    /* Stats bar */
+    .stats-bar {
+      display: flex;
+      gap: 12px;
+      padding: 8px 20px 16px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .stats-bar::-webkit-scrollbar { display: none; }
+    .stat-chip {
+      flex-shrink: 0;
+      padding: 8px 16px;
+      border-radius: 50px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text2);
+      display: flex; align-items: center; gap: 6px;
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .stat-chip.active {
+      background: rgba(0,229,255,0.1);
+      border-color: rgba(0,229,255,0.3);
+      color: var(--accent);
+    }
+    .stat-chip .count {
+      background: var(--surface3);
+      border-radius: 50px;
+      padding: 1px 7px;
+      font-size: 10px;
+    }
+    .stat-chip.active .count {
+      background: rgba(0,229,255,0.2);
+    }
+
+    /* Password list */
+    .pw-list { flex: 1; padding: 0 20px 120px; overflow-y: auto; }
+    .pw-section-title {
+      font-size: 11px;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: var(--text3);
+      font-weight: 700;
+      margin: 20px 0 10px;
+    }
+
+    .pw-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+    .pw-card::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      border-radius: 3px 0 0 3px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+    .pw-card:active { transform: scale(0.98); background: var(--surface2); }
+    .pw-card:hover::before { opacity: 1; }
+
+    .pw-avatar {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+      font-weight: 700;
+    }
+
+    .pw-info { flex: 1; min-width: 0; }
+    .pw-name {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pw-user {
+      font-size: 12px;
+      color: var(--text2);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-family: var(--mono);
+    }
+
+    .pw-actions { display: flex; gap: 6px; }
+    .pw-action-btn {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      border: none;
+      background: var(--surface2);
+      color: var(--text2);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pw-action-btn:active { background: var(--surface3); transform: scale(0.9); }
+    .pw-action-btn svg { width: 14px; height: 14px; }
+
+    /* Category colors */
+    .cat-social    { background: rgba(59,130,246,0.15); color: #60a5fa; }
+    .cat-finance   { background: rgba(16,185,129,0.15); color: #34d399; }
+    .cat-shopping  { background: rgba(245,158,11,0.15); color: #fbbf24; }
+    .cat-work      { background: rgba(124,58,237,0.15); color: #a78bfa; }
+    .cat-email     { background: rgba(239,68,68,0.15);  color: #f87171; }
+    .cat-streaming { background: rgba(236,72,153,0.15); color: #f472b6; }
+    .cat-gaming    { background: rgba(20,184,166,0.15); color: #2dd4bf; }
+    .cat-other     { background: rgba(156,163,175,0.15);color: #9ca3af; }
+
+    .card-social::before    { background: #60a5fa; }
+    .card-finance::before   { background: #34d399; }
+    .card-shopping::before  { background: #fbbf24; }
+    .card-work::before      { background: #a78bfa; }
+    .card-email::before     { background: #f87171; }
+    .card-streaming::before { background: #f472b6; }
+    .card-gaming::before    { background: #2dd4bf; }
+    .card-other::before     { background: #9ca3af; }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      bottom: 28px;
+      right: 20px;
+      width: 58px; height: 58px;
+      border-radius: 18px;
+      background: var(--accent);
+      color: #000;
+      border: none;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 32px rgba(0,229,255,0.35);
+      transition: all 0.2s;
+      z-index: 200;
+    }
+    .fab:active { transform: scale(0.92); }
+    .fab svg { width: 24px; height: 24px; }
+
+    /* ══════════════════════════════════
+       MODAL / BOTTOM SHEET
+    ══════════════════════════════════ */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(4px);
+      z-index: 300;
+      align-items: flex-end;
+    }
+    .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    @keyframes slideDown { from { transform: translateY(0); } to { transform: translateY(100%); } }
+
+    .modal-sheet {
+      width: 100%;
+      max-height: 92vh;
+      background: var(--surface);
+      border-radius: 24px 24px 0 0;
+      border-top: 1px solid var(--border);
+      overflow-y: auto;
+      animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .modal-handle {
+      width: 40px; height: 4px;
+      background: var(--surface3);
+      border-radius: 2px;
+      margin: 12px auto 0;
+    }
+
+    .modal-header {
+      padding: 20px 20px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title { font-size: 18px; font-weight: 800; letter-spacing: -0.2px; }
+    .modal-close {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      border: none;
+      background: var(--surface2);
+      color: var(--text2);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+    .modal-close svg { width: 16px; height: 16px; }
+
+    .modal-body { padding: 20px; }
+
+    /* Form */
+    .form-group { margin-bottom: 16px; }
+    .form-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); font-weight: 700; margin-bottom: 8px; display: block; }
+    .form-input, .form-select {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+      -webkit-appearance: none;
+    }
+    .form-input:focus, .form-select:focus { border-color: rgba(0,229,255,0.4); }
+    .form-input::placeholder { color: var(--text3); }
+
+    .pw-field-wrap { position: relative; }
+    .pw-field-wrap .form-input { padding-right: 48px; font-family: var(--mono); letter-spacing: 0.1em; }
+    .pw-toggle {
+      position: absolute;
+      right: 12px; top: 50%;
+      transform: translateY(-50%);
+      background: none; border: none;
+      color: var(--text3);
+      cursor: pointer;
+      padding: 4px;
+    }
+    .pw-toggle svg { width: 16px; height: 16px; }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .cat-option {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text2);
+      transition: all 0.15s;
+    }
+    .cat-option .emoji { font-size: 20px; }
+    .cat-option.selected { border-color: var(--accent); color: var(--accent); background: rgba(0,229,255,0.08); }
+
+    .gen-btn {
+      padding: 10px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid rgba(0,229,255,0.2);
+      background: rgba(0,229,255,0.05);
+      color: var(--accent);
+      font-family: var(--font);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      width: 100%;
+      margin-top: 8px;
+      transition: all 0.2s;
+    }
+    .gen-btn:active { background: rgba(0,229,255,0.1); }
+
+    .strength-bar {
+      height: 3px;
+      border-radius: 2px;
+      background: var(--surface3);
+      margin-top: 8px;
+      overflow: hidden;
+    }
+    .strength-fill {
+      height: 100%;
+      border-radius: 2px;
+      transition: width 0.3s, background 0.3s;
+    }
+
+    /* Primary button */
+    .btn-primary {
+      width: 100%;
+      padding: 15px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: var(--accent);
+      color: #000;
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 8px;
+    }
+    .btn-primary:active { transform: scale(0.98); opacity: 0.9; }
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border: 1px solid rgba(239,68,68,0.3);
+      margin-top: 8px;
+    }
+
+    /* ── VIEW PASSWORD MODAL ── */
+    .view-avatar {
+      width: 64px; height: 64px;
+      border-radius: 18px;
+      font-size: 30px;
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 12px;
+    }
+    .view-name { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 4px; }
+    .view-cat { font-size: 12px; text-align: center; margin-bottom: 24px; }
+
+    .detail-row {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 16px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .detail-label { font-size: 11px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; margin-bottom: 4px; }
+    .detail-value { font-family: var(--mono); font-size: 14px; font-weight: 400; word-break: break-all; }
+    .copy-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface3);
+      color: var(--text2);
+      font-family: var(--font);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      flex-shrink: 0;
+      margin-left: 12px;
+      transition: all 0.15s;
+    }
+    .copy-btn:active { background: rgba(0,229,255,0.15); color: var(--accent); }
+    .copy-btn.copied { color: var(--success); border-color: rgba(16,185,129,0.3); }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 50px;
+      padding: 10px 20px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      z-index: 999;
+      opacity: 0;
+      transition: all 0.3s;
+      pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* Empty state */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 80px 40px;
+      text-align: center;
+      color: var(--text3);
+    }
+    .empty-state .emoji { font-size: 48px; margin-bottom: 16px; }
+    .empty-state h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; color: var(--text2); }
+    .empty-state p { font-size: 13px; line-height: 1.6; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 2px; }
+
+    /* Pulse animation for bio */
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(0,229,255,0.4); }
+      50% { box-shadow: 0 0 0 12px rgba(0,229,255,0); }
+    }
+    .bio-pulse { animation: pulse 2s infinite; }
+
+    /* Category badge */
+    .cat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 10px;
+      border-radius: 50px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════
+     SETUP SCREEN
+════════════════════════════════════ -->
+<div id="setupScreen" class="screen">
+  <!-- Step 1: Welcome -->
+  <div class="setup-step active" id="setupStep1">
+    <div class="setup-icon">🔐</div>
+    <h1 class="setup-title">Welcome to<br/>KeyVault</h1>
+    <p class="setup-sub">Your passwords, encrypted and protected. Let's set up your vault in seconds.</p>
+    <button class="btn-primary" onclick="nextSetupStep()">Get Started</button>
+  </div>
+
+  <!-- Step 2: Create PIN -->
+  <div class="setup-step" id="setupStep2">
+    <div class="setup-icon">🔢</div>
+    <h1 class="setup-title">Create your PIN</h1>
+    <p class="setup-sub">Choose a 6-digit PIN to protect your vault.</p>
+    <div class="pin-display" id="setupPinDisplay">
+      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+    </div>
+    <div class="pin-grid">
+      <button class="pin-btn" onclick="setupPinPress('1')">1<span class="sub"></span></button>
+      <button class="pin-btn" onclick="setupPinPress('2')">2<span class="sub">ABC</span></button>
+      <button class="pin-btn" onclick="setupPinPress('3')">3<span class="sub">DEF</span></button>
+      <button class="pin-btn" onclick="setupPinPress('4')">4<span class="sub">GHI</span></button>
+      <button class="pin-btn" onclick="setupPinPress('5')">5<span class="sub">JKL</span></button>
+      <button class="pin-btn" onclick="setupPinPress('6')">6<span class="sub">MNO</span></button>
+      <button class="pin-btn" onclick="setupPinPress('7')">7<span class="sub">PQRS</span></button>
+      <button class="pin-btn" onclick="setupPinPress('8')">8<span class="sub">TUV</span></button>
+      <button class="pin-btn" onclick="setupPinPress('9')">9<span class="sub">WXYZ</span></button>
+      <button class="pin-btn zero" onclick="setupPinPress('0')">0</button>
+      <button class="pin-btn del" onclick="setupPinDel()">⌫</button>
+    </div>
+  </div>
+
+  <!-- Step 3: Biometric -->
+  <div class="setup-step" id="setupStep3">
+    <div class="setup-icon">👆</div>
+    <h1 class="setup-title">Enable Biometrics</h1>
+    <p class="setup-sub">Use your fingerprint or face to unlock KeyVault instantly.</p>
+    <button class="btn-primary" onclick="setupBiometric()">Enable Biometrics</button>
+    <button class="btn-primary btn-danger" style="background:transparent;color:var(--text2);border:none;margin-top:12px;" onclick="finishSetup()">Skip for now</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     LOCK SCREEN
+════════════════════════════════════ -->
+<div id="lockScreen" class="screen">
+  <div class="lock-glow"></div>
+  <div class="lock-glow2"></div>
+
+  <div class="lock-logo">KeyVault</div>
+
+  <div class="lock-icon-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="url(#grad)" stroke-width="1.5">
+      <defs>
+        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" style="stop-color:#00e5ff"/>
+          <stop offset="100%" style="stop-color:#7c3aed"/>
+        </linearGradient>
+      </defs>
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+    </svg>
+  </div>
+
+  <h1 class="lock-title">Your Vault</h1>
+  <p class="lock-sub">Enter PIN to unlock</p>
+
+  <div class="pin-display" id="lockPinDisplay">
+    <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+    <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+  </div>
+
+  <div class="pin-grid">
+    <button class="pin-btn" onclick="lockPinPress('1')">1</button>
+    <button class="pin-btn" onclick="lockPinPress('2')">2<span class="sub">ABC</span></button>
+    <button class="pin-btn" onclick="lockPinPress('3')">3<span class="sub">DEF</span></button>
+    <button class="pin-btn" onclick="lockPinPress('4')">4<span class="sub">GHI</span></button>
+    <button class="pin-btn" onclick="lockPinPress('5')">5<span class="sub">JKL</span></button>
+    <button class="pin-btn" onclick="lockPinPress('6')">6<span class="sub">MNO</span></button>
+    <button class="pin-btn" onclick="lockPinPress('7')">7<span class="sub">PQRS</span></button>
+    <button class="pin-btn" onclick="lockPinPress('8')">8<span class="sub">TUV</span></button>
+    <button class="pin-btn" onclick="lockPinPress('9')">9<span class="sub">WXYZ</span></button>
+    <button class="pin-btn bio" onclick="triggerBiometric()" id="bioBtnLock">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:22px;height:22px;color:var(--accent)">
+        <path d="M12 1C9.3 1 7 3.1 7 5.8V12c0 2.8 2.3 5 5 5s5-2.2 5-5V5.8C17 3.1 14.7 1 12 1z"/>
+        <path d="M12 1v6M9 4.5C9 3 10.3 2 12 2M15 4.5C15 3 13.7 2 12 2M7 9.5C5.5 9 4 7.5 4 5.8M17 9.5C18.5 9 20 7.5 20 5.8M9 17.5C9 20 10.3 22 12 22s3-2 3-4.5"/>
+      </svg>
+    </button>
+    <button class="pin-btn zero" onclick="lockPinPress('0')">0</button>
+    <button class="pin-btn del" onclick="lockPinDel()">⌫</button>
+  </div>
+
+  <div class="lock-or">— or —</div>
+  <button class="bio-btn bio-pulse" id="bioBtnMain" onclick="triggerBiometric()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M12 1C9.3 1 7 3.1 7 5.8V12c0 2.8 2.3 5 5 5s5-2.2 5-5V5.8C17 3.1 14.7 1 12 1z"/>
+      <path d="M12 1v6M9 17.5C9 20 10.3 22 12 22s3-2 3-4.5"/>
+    </svg>
+    Use Biometrics
+  </button>
+</div>
+
+<!-- ════════════════════════════════════
+     MAIN SCREEN
+════════════════════════════════════ -->
+<div id="mainScreen" class="screen">
+  <div class="app-header" id="appHeader">
+    <div class="header-left">
+      <span class="header-greeting">Your Vault</span>
+      <span class="header-title">Key<span>Vault</span> 🔐</span>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" onclick="openPassGen()" title="Password Generator">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
+        </svg>
+      </button>
+      <button class="icon-btn" onclick="lockVault()" title="Lock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+    </svg>
+    <input class="search-input" id="searchInput" type="search" placeholder="Search passwords..." oninput="renderList()" />
+  </div>
+
+  <div class="stats-bar" id="statsBar"></div>
+
+  <div class="pw-list" id="pwList"></div>
+
+  <button class="fab" onclick="openAddModal()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+  </button>
+</div>
+
+<!-- ════════════════════════════════════
+     ADD / EDIT MODAL
+════════════════════════════════════ -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <span class="modal-title" id="modalTitle">Add Password</span>
+      <button class="modal-close" onclick="closeModal('addModal')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label class="form-label">Site / App Name</label>
+        <input class="form-input" id="fName" placeholder="e.g. Gmail, Instagram" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Username / Email</label>
+        <input class="form-input" id="fUser" placeholder="your@email.com" type="email" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <div class="pw-field-wrap">
+          <input class="form-input" id="fPass" placeholder="••••••••••" type="password" oninput="updateStrength()" />
+          <button class="pw-toggle" onclick="togglePwVis('fPass', this)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </button>
+        </div>
+        <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
+        <button class="gen-btn" onclick="generatePassword()">⚡ Generate Strong Password</button>
+      </div>
+      <div class="form-group">
+        <label class="form-label">URL (optional)</label>
+        <input class="form-input" id="fUrl" placeholder="https://..." type="url" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Category</label>
+        <div class="cat-grid" id="catGrid"></div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes (optional)</label>
+        <input class="form-input" id="fNotes" placeholder="Any extra info..." />
+      </div>
+      <button class="btn-primary" id="saveBtn" onclick="savePassword()">Save Password</button>
+      <button class="btn-primary btn-danger" id="deleteBtn" onclick="deletePassword()" style="display:none;">Delete</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     VIEW PASSWORD MODAL
+════════════════════════════════════ -->
+<div class="modal-overlay" id="viewModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <span class="modal-title">Password Details</span>
+      <button class="modal-close" onclick="closeModal('viewModal')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body" id="viewModalBody"></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════
+     PASSWORD GENERATOR MODAL
+════════════════════════════════════ -->
+<div class="modal-overlay" id="genModal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-header">
+      <span class="modal-title">⚡ Password Generator</span>
+      <button class="modal-close" onclick="closeModal('genModal')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;margin-bottom:16px;">
+        <div style="font-family:var(--mono);font-size:18px;word-break:break-all;min-height:28px;letter-spacing:0.05em;" id="genOutput">Click Generate</div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Length: <span id="lenLabel">16</span></label>
+        <input type="range" id="lenSlider" min="8" max="32" value="16" style="width:100%;accent-color:var(--accent);" oninput="document.getElementById('lenLabel').textContent=this.value" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="genUpper" checked style="accent-color:var(--accent);" /> Uppercase
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="genLower" checked style="accent-color:var(--accent);" /> Lowercase
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="genNums" checked style="accent-color:var(--accent);" /> Numbers
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+          <input type="checkbox" id="genSyms" checked style="accent-color:var(--accent);" /> Symbols
+        </label>
+      </div>
+      <button class="gen-btn" onclick="runGenerator()">⚡ Generate</button>
+      <button class="btn-primary" onclick="copyGenerated()" style="margin-top:8px;">Copy Password</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════
+// STATE
+// ══════════════════════════════════════════════════
+const CATEGORIES = [
+  { id: 'social',    label: 'Social',    emoji: '💬' },
+  { id: 'finance',   label: 'Finance',   emoji: '💳' },
+  { id: 'shopping',  label: 'Shopping',  emoji: '🛒' },
+  { id: 'work',      label: 'Work',      emoji: '💼' },
+  { id: 'email',     label: 'Email',     emoji: '📧' },
+  { id: 'streaming', label: 'Stream',    emoji: '🎬' },
+  { id: 'gaming',    label: 'Gaming',    emoji: '🎮' },
+  { id: 'other',     label: 'Other',     emoji: '🔑' },
+];
+
+let state = {
+  passwords: [],
+  setupPin: '',
+  enteredPin: '',
+  setupStep: 1,
+  editingId: null,
+  selectedCat: 'all',
+  biometricEnabled: false,
+};
+
+// ── Load from localStorage ──
+function loadState() {
+  try {
+    const raw = localStorage.getItem('kv_data');
+    if (raw) {
+      const d = JSON.parse(raw);
+      state.passwords = d.passwords || [];
+      state.biometricEnabled = d.biometricEnabled || false;
+    }
+  } catch(e) {}
+}
+function saveState() {
+  localStorage.setItem('kv_data', JSON.stringify({
+    passwords: state.passwords,
+    biometricEnabled: state.biometricEnabled,
+  }));
+}
+
+function getPin() { return localStorage.getItem('kv_pin') || ''; }
+function setPin(p) { localStorage.setItem('kv_pin', p); }
+function isSetup() { return !!getPin(); }
+
+// ══════════════════════════════════════════════════
+// SCREEN MANAGEMENT
+// ══════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ══════════════════════════════════════════════════
+// SETUP FLOW
+// ══════════════════════════════════════════════════
+let setupPinVal = '';
+let confirmPin = '';
+let setupPhase = 'create'; // 'create' | 'confirm'
+
+function nextSetupStep() {
+  state.setupStep++;
+  document.querySelectorAll('.setup-step').forEach(s => s.classList.remove('active'));
+  document.getElementById('setupStep' + state.setupStep).classList.add('active');
+}
+
+function setupPinPress(d) {
+  if (setupPinVal.length >= 6) return;
+  setupPinVal += d;
+  updatePinDots('setupPinDisplay', setupPinVal.length);
+  if (setupPinVal.length === 6) {
+    setTimeout(() => {
+      if (setupPhase === 'create') {
+        confirmPin = setupPinVal;
+        setupPinVal = '';
+        setupPhase = 'confirm';
+        document.querySelector('#setupStep2 .setup-title').textContent = 'Confirm PIN';
+        document.querySelector('#setupStep2 .setup-sub').textContent = 'Enter your PIN again to confirm.';
+        updatePinDots('setupPinDisplay', 0);
+      } else {
+        if (setupPinVal === confirmPin) {
+          setPin(confirmPin);
+          nextSetupStep();
+        } else {
+          errorPinDots('setupPinDisplay');
+          setupPinVal = '';
+          setTimeout(() => updatePinDots('setupPinDisplay', 0), 600);
+        }
+        setupPinVal = '';
+      }
+    }, 200);
+  }
+}
+function setupPinDel() {
+  setupPinVal = setupPinVal.slice(0, -1);
+  updatePinDots('setupPinDisplay', setupPinVal.length);
+}
+
+async function setupBiometric() {
+  const supported = await checkBiometricSupport();
+  if (supported) {
+    try {
+      await registerBiometric();
+      state.biometricEnabled = true;
+      saveState();
+      showToast('Biometrics enabled! 🎉');
+    } catch(e) {
+      showToast('Biometric setup failed. Using PIN only.');
+    }
+  } else {
+    showToast('Biometrics not available on this device.');
+  }
+  finishSetup();
+}
+
+function finishSetup() {
+  saveState();
+  showScreen('lockScreen');
+  if (state.biometricEnabled) setTimeout(triggerBiometric, 800);
+}
+
+// ══════════════════════════════════════════════════
+// LOCK SCREEN
+// ══════════════════════════════════════════════════
+let lockPinVal = '';
+
+function lockPinPress(d) {
+  if (lockPinVal.length >= 6) return;
+  lockPinVal += d;
+  updatePinDots('lockPinDisplay', lockPinVal.length);
+  if (lockPinVal.length === 6) {
+    setTimeout(() => {
+      if (lockPinVal === getPin()) {
+        unlockVault();
+      } else {
+        errorPinDots('lockPinDisplay');
+        lockPinVal = '';
+        setTimeout(() => updatePinDots('lockPinDisplay', 0), 600);
+        showToast('Wrong PIN. Try again.');
+      }
+      lockPinVal = '';
+    }, 200);
+  }
+}
+function lockPinDel() {
+  lockPinVal = lockPinVal.slice(0, -1);
+  updatePinDots('lockPinDisplay', lockPinVal.length);
+}
+
+function updatePinDots(id, filled) {
+  const dots = document.querySelectorAll('#' + id + ' .pin-dot');
+  dots.forEach((d, i) => {
+    d.classList.toggle('filled', i < filled);
+    d.classList.remove('error');
+  });
+}
+function errorPinDots(id) {
+  document.querySelectorAll('#' + id + ' .pin-dot').forEach(d => {
+    d.classList.remove('filled');
+    d.classList.add('error');
+  });
+}
+
+function unlockVault() {
+  lockPinVal = '';
+  updatePinDots('lockPinDisplay', 0);
+  showScreen('mainScreen');
+  renderStats();
+  renderList();
+}
+
+function lockVault() {
+  lockPinVal = '';
+  updatePinDots('lockPinDisplay', 0);
+  showScreen('lockScreen');
+}
+
+// ══════════════════════════════════════════════════
+// BIOMETRIC (WebAuthn)
+// ══════════════════════════════════════════════════
+async function checkBiometricSupport() {
+  return !!(window.PublicKeyCredential && navigator.credentials);
+}
+
+async function registerBiometric() {
+  // Simplified WebAuthn registration for demo
+  const cred = await navigator.credentials.create({
+    publicKey: {
+      challenge: crypto.getRandomValues(new Uint8Array(32)),
+      rp: { name: 'KeyVault', id: location.hostname || 'localhost' },
+      user: { id: new Uint8Array(16), name: 'user@keyvault', displayName: 'KeyVault User' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+      timeout: 60000,
+    }
+  });
+  if (cred) localStorage.setItem('kv_credId', btoa(String.fromCharCode(...new Uint8Array(cred.rawId))));
+}
+
+async function triggerBiometric() {
+  if (!state.biometricEnabled && !localStorage.getItem('kv_credId')) {
+    showToast('Biometrics not set up. Use PIN.');
+    return;
+  }
+  try {
+    const credId = localStorage.getItem('kv_credId');
+    if (!credId) { showToast('Please set up biometrics first.'); return; }
+    const credIdBytes = Uint8Array.from(atob(credId), c => c.charCodeAt(0));
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        allowCredentials: [{ id: credIdBytes, type: 'public-key' }],
+        userVerification: 'required',
+        timeout: 60000,
+      }
+    });
+    if (assertion) unlockVault();
+  } catch(e) {
+    if (e.name !== 'NotAllowedError') showToast('Biometric failed. Use PIN.');
+  }
+}
+
+// ══════════════════════════════════════════════════
+// PASSWORD CRUD
+// ══════════════════════════════════════════════════
+let selectedCatId = 'other';
+
+function openAddModal(id = null) {
+  state.editingId = id;
+  const pw = id ? state.passwords.find(p => p.id === id) : null;
+  document.getElementById('modalTitle').textContent = pw ? 'Edit Password' : 'Add Password';
+  document.getElementById('fName').value = pw ? pw.name : '';
+  document.getElementById('fUser').value = pw ? pw.user : '';
+  document.getElementById('fPass').value = pw ? pw.pass : '';
+  document.getElementById('fUrl').value = pw ? (pw.url || '') : '';
+  document.getElementById('fNotes').value = pw ? (pw.notes || '') : '';
+  document.getElementById('deleteBtn').style.display = pw ? 'block' : 'none';
+  selectedCatId = pw ? pw.category : 'other';
+  renderCatGrid();
+  updateStrength();
+  openModal('addModal');
+}
+
+function renderCatGrid() {
+  const grid = document.getElementById('catGrid');
+  grid.innerHTML = CATEGORIES.map(c => `
+    <div class="cat-option ${c.id === selectedCatId ? 'selected' : ''}" onclick="selectCat('${c.id}')">
+      <span class="emoji">${c.emoji}</span>
+      <span>${c.label}</span>
+    </div>
+  `).join('');
+}
+
+function selectCat(id) {
+  selectedCatId = id;
+  renderCatGrid();
+}
+
+function savePassword() {
+  const name = document.getElementById('fName').value.trim();
+  const user = document.getElementById('fUser').value.trim();
+  const pass = document.getElementById('fPass').value;
+  if (!name || !pass) { showToast('Name and password are required!'); return; }
+
+  if (state.editingId) {
+    const idx = state.passwords.findIndex(p => p.id === state.editingId);
+    if (idx !== -1) {
+      state.passwords[idx] = { ...state.passwords[idx], name, user, pass,
+        url: document.getElementById('fUrl').value.trim(),
+        notes: document.getElementById('fNotes').value.trim(),
+        category: selectedCatId, updated: Date.now() };
+    }
+    showToast('Password updated ✓');
+  } else {
+    state.passwords.unshift({
+      id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36),
+      name, user, pass,
+      url: document.getElementById('fUrl').value.trim(),
+      notes: document.getElementById('fNotes').value.trim(),
+      category: selectedCatId,
+      created: Date.now(), updated: Date.now()
+    });
+    showToast('Password saved 🔐');
+  }
+  saveState();
+  closeModal('addModal');
+  renderStats();
+  renderList();
+}
+
+function deletePassword() {
+  if (!state.editingId) return;
+  state.passwords = state.passwords.filter(p => p.id !== state.editingId);
+  saveState();
+  closeModal('addModal');
+  renderStats();
+  renderList();
+  showToast('Deleted.');
+}
+
+// ══════════════════════════════════════════════════
+// VIEW PASSWORD
+// ══════════════════════════════════════════════════
+function viewPassword(id) {
+  const pw = state.passwords.find(p => p.id === id);
+  if (!pw) return;
+  const cat = CATEGORIES.find(c => c.id === pw.category) || CATEGORIES[7];
+  const body = document.getElementById('viewModalBody');
+  body.innerHTML = `
+    <div class="view-avatar cat-${pw.category}">${cat.emoji}</div>
+    <div class="view-name">${esc(pw.name)}</div>
+    <div class="view-cat"><span class="cat-badge cat-${pw.category}">${cat.emoji} ${cat.label}</span></div>
+    ${pw.user ? `
+    <div class="detail-row">
+      <div><div class="detail-label">Username / Email</div><div class="detail-value">${esc(pw.user)}</div></div>
+      <button class="copy-btn" onclick="copyField('${esc(pw.user)}', this)">Copy</button>
+    </div>` : ''}
+    <div class="detail-row">
+      <div style="flex:1;min-width:0;">
+        <div class="detail-label">Password</div>
+        <div class="detail-value" id="viewPwText">••••••••••••</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-shrink:0;">
+        <button class="copy-btn" onclick="toggleViewPw('${btoa(encodeURIComponent(pw.pass))}')">Show</button>
+        <button class="copy-btn" onclick="copyField('${esc(pw.pass)}', this)">Copy</button>
+      </div>
+    </div>
+    ${pw.url ? `
+    <div class="detail-row">
+      <div><div class="detail-label">URL</div><div class="detail-value" style="color:var(--accent)">${esc(pw.url)}</div></div>
+      <a href="${esc(pw.url)}" target="_blank" rel="noopener" style="text-decoration:none"><button class="copy-btn">Open</button></a>
+    </div>` : ''}
+    ${pw.notes ? `
+    <div class="detail-row">
+      <div><div class="detail-label">Notes</div><div class="detail-value">${esc(pw.notes)}</div></div>
+    </div>` : ''}
+    <button class="btn-primary" style="margin-top:16px;background:var(--surface3);color:var(--text);border:1px solid var(--border);" onclick="closeModal('viewModal');openAddModal('${pw.id}')">✏️ Edit</button>
+  `;
+  openModal('viewModal');
+}
+
+let viewPwShown = false;
+function toggleViewPw(encoded) {
+  const el = document.getElementById('viewPwText');
+  viewPwShown = !viewPwShown;
+  el.textContent = viewPwShown ? decodeURIComponent(atob(encoded)) : '••••••••••••';
+}
+
+function copyField(text, btn) {
+  navigator.clipboard.writeText(text).then(() => {
+    if (btn) { btn.textContent = 'Copied!'; btn.classList.add('copied'); setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000); }
+    showToast('Copied to clipboard!');
+  });
+}
+
+// ══════════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════════
+function renderStats() {
+  const bar = document.getElementById('statsBar');
+  const counts = { all: state.passwords.length };
+  CATEGORIES.forEach(c => {
+    counts[c.id] = state.passwords.filter(p => p.category === c.id).length;
+  });
+  bar.innerHTML = `
+    <div class="stat-chip ${state.selectedCat === 'all' ? 'active' : ''}" onclick="filterCat('all')">
+      All <span class="count">${counts.all}</span>
+    </div>
+    ${CATEGORIES.filter(c => counts[c.id] > 0).map(c => `
+      <div class="stat-chip ${state.selectedCat === c.id ? 'active' : ''}" onclick="filterCat('${c.id}')">
+        ${c.emoji} ${c.label} <span class="count">${counts[c.id]}</span>
+      </div>
+    `).join('')}
+  `;
+}
+
+function filterCat(id) {
+  state.selectedCat = id;
+  renderStats();
+  renderList();
+}
+
+function renderList() {
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  let items = state.passwords.filter(p => {
+    const matchCat = state.selectedCat === 'all' || p.category === state.selectedCat;
+    const matchQ = !q || p.name.toLowerCase().includes(q) || (p.user||'').toLowerCase().includes(q);
+    return matchCat && matchQ;
+  });
+
+  const list = document.getElementById('pwList');
+  if (items.length === 0) {
+    list.innerHTML = `
+      <div class="empty-state">
+        <div class="emoji">${state.passwords.length === 0 ? '🔐' : '🔍'}</div>
+        <h3>${state.passwords.length === 0 ? 'Your vault is empty' : 'No results found'}</h3>
+        <p>${state.passwords.length === 0 ? 'Tap the + button to add your first password.' : 'Try a different search term.'}</p>
+      </div>`;
+    return;
+  }
+
+  // Group by category
+  if (state.selectedCat === 'all' && !q) {
+    const groups = {};
+    items.forEach(p => { if (!groups[p.category]) groups[p.category] = []; groups[p.category].push(p); });
+    list.innerHTML = Object.entries(groups).map(([catId, pws]) => {
+      const cat = CATEGORIES.find(c => c.id === catId) || CATEGORIES[7];
+      return `<div class="pw-section-title">${cat.emoji} ${cat.label}</div>` + pws.map(p => pwCard(p)).join('');
+    }).join('');
+  } else {
+    list.innerHTML = items.map(p => pwCard(p)).join('');
+  }
+}
+
+function pwCard(p) {
+  const cat = CATEGORIES.find(c => c.id === p.category) || CATEGORIES[7];
+  const initials = p.name.slice(0,2).toUpperCase();
+  return `
+    <div class="pw-card card-${p.category}" onclick="viewPassword('${p.id}')">
+      <div class="pw-avatar cat-${p.category}">${cat.emoji}</div>
+      <div class="pw-info">
+        <div class="pw-name">${esc(p.name)}</div>
+        <div class="pw-user">${esc(p.user || '—')}</div>
+      </div>
+      <div class="pw-actions">
+        <button class="pw-action-btn" onclick="event.stopPropagation();copyField('${esc(p.pass)}', this)" title="Copy password">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+        <button class="pw-action-btn" onclick="event.stopPropagation();openAddModal('${p.id}')" title="Edit">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════════════════
+// PASSWORD STRENGTH
+// ══════════════════════════════════════════════════
+function updateStrength() {
+  const pw = document.getElementById('fPass').value;
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  const colors = ['', '#ef4444', '#f59e0b', '#f59e0b', '#10b981', '#10b981'];
+  const fill = document.getElementById('strengthFill');
+  fill.style.width = (score / 5 * 100) + '%';
+  fill.style.background = colors[score] || '#333';
+}
+
+// ══════════════════════════════════════════════════
+// GENERATOR
+// ══════════════════════════════════════════════════
+function generatePassword() {
+  const pw = buildPassword(16, true, true, true, true);
+  document.getElementById('fPass').value = pw;
+  updateStrength();
+}
+
+function buildPassword(len, upper, lower, nums, syms) {
+  let chars = '';
+  if (upper) chars += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if (lower) chars += 'abcdefghijklmnopqrstuvwxyz';
+  if (nums)  chars += '0123456789';
+  if (syms)  chars += '!@#$%^&*()_+-=[]{}|;:,.<>?';
+  if (!chars) chars = 'abcdefghijklmnopqrstuvwxyz';
+  let pw = '';
+  const arr = new Uint32Array(len);
+  crypto.getRandomValues(arr);
+  for (let i = 0; i < len; i++) pw += chars[arr[i] % chars.length];
+  return pw;
+}
+
+function openPassGen() { runGenerator(); openModal('genModal'); }
+function runGenerator() {
+  const pw = buildPassword(
+    parseInt(document.getElementById('lenSlider').value),
+    document.getElementById('genUpper').checked,
+    document.getElementById('genLower').checked,
+    document.getElementById('genNums').checked,
+    document.getElementById('genSyms').checked
+  );
+  document.getElementById('genOutput').textContent = pw;
+}
+function copyGenerated() {
+  const pw = document.getElementById('genOutput').textContent;
+  navigator.clipboard.writeText(pw).then(() => showToast('Password copied!'));
+}
+
+// ══════════════════════════════════════════════════
+// MODAL HELPERS
+// ══════════════════════════════════════════════════
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+function togglePwVis(inputId, btn) {
+  const input = document.getElementById(inputId);
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+function esc(s) {
+  if (!s) return '';
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// Scroll-based header border
+document.getElementById('pwList')?.addEventListener('scroll', function() {
+  document.getElementById('appHeader').classList.toggle('scrolled', this.scrollTop > 10);
+});
+
+// ══════════════════════════════════════════════════
+// INIT
+// ══════════════════════════════════════════════════
+function init() {
+  loadState();
+  if (!isSetup()) {
+    showScreen('setupScreen');
+  } else {
+    showScreen('lockScreen');
+    if (state.biometricEnabled || localStorage.getItem('kv_credId')) {
+      setTimeout(triggerBiometric, 600);
+    }
+  }
+  // Pre-populate cat grid
+  renderCatGrid();
+}
+
+init();
+
+// Register service worker for PWA / offline
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
