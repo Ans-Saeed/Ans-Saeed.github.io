@@ -1,1533 +1,709 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0a0a0f" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="KeyVault" />
-  <meta name="description" content="Your personal encrypted password manager" />
-  <link rel="manifest" href="manifest.json" />
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+  <meta name="theme-color" content="#08080e"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="KeyVault"/>
+  <link rel="manifest" href="manifest.json"/>
   <title>KeyVault</title>
-  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
   <style>
     :root {
-      --bg: #0a0a0f;
-      --surface: #111118;
-      --surface2: #1a1a24;
-      --surface3: #22222f;
-      --border: rgba(255,255,255,0.07);
-      --accent: #00e5ff;
-      --accent2: #7c3aed;
-      --accent3: #f59e0b;
-      --text: #f0f0f8;
-      --text2: #8888aa;
-      --text3: #4a4a66;
-      --danger: #ef4444;
-      --success: #10b981;
-      --radius: 16px;
-      --radius-sm: 10px;
-      --font: 'Syne', sans-serif;
-      --mono: 'DM Mono', monospace;
+      --bg:#08080e; --s1:#0f0f18; --s2:#171723; --s3:#1e1e2e; --s4:#26263a;
+      --border:rgba(255,255,255,0.06); --border2:rgba(255,255,255,0.10);
+      --cyan:#22d3ee; --cyand:rgba(34,211,238,0.12);
+      --violet:#818cf8; --violetd:rgba(129,140,248,0.12);
+      --text:#e8e8f0; --t2:#7878a0; --t3:#3a3a58;
+      --danger:#f43f5e; --ok:#34d399;
+      --r:14px; --rs:10px;
+      --f:'Outfit',system-ui,sans-serif;
+      --mono:'JetBrains Mono',monospace;
     }
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+    html{font-size:16px;}
+    body{font-family:var(--f);background:var(--bg);color:var(--text);min-height:100svh;overflow-x:hidden;overscroll-behavior:none;-webkit-font-smoothing:antialiased;}
+    body::after{content:'';position:fixed;inset:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)' opacity='0.02'/%3E%3C/svg%3E");pointer-events:none;z-index:9999;}
 
-    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    /* SCREENS */
+    .screen{display:none;flex-direction:column;min-height:100svh;}
+    .screen.active{display:flex;}
 
-    body {
-      font-family: var(--font);
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      min-height: 100dvh;
-      overflow-x: hidden;
-      overscroll-behavior: none;
-    }
+    /* SETUP */
+    #setupScreen{align-items:center;justify-content:center;padding:28px 28px 52px;}
+    .sc{display:none;flex-direction:column;align-items:center;width:100%;max-width:288px;text-align:center;}
+    .sc.on{display:flex;animation:fu .3s ease;}
+    @keyframes fu{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+    .si{font-size:48px;margin-bottom:18px;line-height:1;}
+    .sh{font-size:21px;font-weight:700;letter-spacing:-.4px;margin-bottom:7px;}
+    .sp{font-size:13px;color:var(--t2);line-height:1.65;margin-bottom:28px;font-weight:400;}
 
-    /* ── NOISE TEXTURE OVERLAY ── */
-    body::before {
-      content: '';
-      position: fixed;
-      inset: 0;
-      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
-      pointer-events: none;
-      z-index: 9999;
-    }
+    /* LOCK */
+    #lockScreen{align-items:center;justify-content:center;padding:0 28px 36px;position:relative;overflow:hidden;}
+    .gt{position:absolute;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,.07) 0%,transparent 68%);top:-50px;left:50%;transform:translateX(-50%);pointer-events:none;}
+    .gb{position:absolute;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(129,140,248,.05) 0%,transparent 68%);bottom:70px;right:-30px;pointer-events:none;}
+    .lb{font-size:10.5px;font-weight:700;letter-spacing:.26em;color:var(--t3);text-transform:uppercase;margin-bottom:32px;margin-top:68px;}
+    .li{width:76px;height:76px;border-radius:22px;background:var(--s2);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;margin-bottom:20px;box-shadow:0 0 42px rgba(34,211,238,.07),0 2px 18px rgba(0,0,0,.4);}
+    .li svg{width:32px;height:32px;}
+    .lh{font-size:24px;font-weight:700;letter-spacing:-.4px;margin-bottom:5px;}
+    .ls{font-size:12.5px;color:var(--t2);margin-bottom:36px;font-weight:400;}
 
-    /* ══════════════════════════════════
-       SCREENS
-    ══════════════════════════════════ */
-    .screen { display: none; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
-    .screen.active { display: flex; }
+    /* PIN dots */
+    .dots{display:flex;gap:9px;margin-bottom:28px;}
+    .dot{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--t3);transition:all .17s;}
+    .dot.on{background:var(--cyan);border-color:var(--cyan);box-shadow:0 0 9px rgba(34,211,238,.45);}
+    .dot.err{background:var(--danger);border-color:var(--danger);animation:sh .26s ease;}
+    @keyframes sh{0%,100%{transform:translateX(0)}30%{transform:translateX(-5px)}70%{transform:translateX(5px)}}
 
-    /* ══════════════════════════════════
-       LOCK SCREEN
-    ══════════════════════════════════ */
-    #lockScreen {
-      align-items: center;
-      justify-content: center;
-      padding: 40px 24px;
-      position: relative;
-      overflow: hidden;
-    }
+    /* PIN grid */
+    .pgrid{display:grid;grid-template-columns:repeat(3,68px);gap:9px;}
+    .pk{height:62px;border-radius:13px;border:1px solid var(--border);background:var(--s2);color:var(--text);font-family:var(--f);font-size:19px;font-weight:600;cursor:pointer;transition:all .12s;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;user-select:none;}
+    .pk:active{transform:scale(.9);background:var(--s3);}
+    .pk .sl{font-size:7.5px;letter-spacing:.16em;color:var(--t3);font-weight:600;}
+    .pk.bk{background:linear-gradient(135deg,rgba(34,211,238,.08),rgba(129,140,248,.08));border-color:rgba(34,211,238,.17);}
+    .pk.dk{color:var(--t2);}
+    .pk.z{grid-column:2;}
+    .lsep{font-size:11px;color:var(--t3);letter-spacing:.1em;margin:18px 0 13px;}
+    .bpill{display:flex;align-items:center;gap:8px;padding:11px 22px;border-radius:50px;border:1px solid rgba(34,211,238,.2);background:rgba(34,211,238,.05);color:var(--cyan);font-family:var(--f);font-size:13px;font-weight:600;cursor:pointer;transition:all .2s;letter-spacing:.01em;animation:pulse 2.2s infinite;}
+    .bpill:active{background:rgba(34,211,238,.1);transform:scale(.96);}
+    .bpill svg{width:17px;height:17px;flex-shrink:0;}
+    @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(34,211,238,.28)}50%{box-shadow:0 0 0 9px rgba(34,211,238,0)}}
 
-    .lock-glow {
-      position: absolute;
-      width: 400px; height: 400px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(0,229,255,0.08) 0%, transparent 70%);
-      top: 50%; left: 50%;
-      transform: translate(-50%, -60%);
-      pointer-events: none;
-    }
-    .lock-glow2 {
-      position: absolute;
-      width: 300px; height: 300px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(124,58,237,0.06) 0%, transparent 70%);
-      top: 60%; left: 40%;
-      pointer-events: none;
-    }
+    /* MAIN */
+    #mainScreen{background:var(--bg);}
+    .abar{position:sticky;top:0;z-index:100;padding:50px 18px 13px;background:var(--bg);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid transparent;transition:border-color .3s;}
+    .abar.shd{border-bottom-color:var(--border);}
+    .brow{font-size:10px;color:var(--t3);letter-spacing:.18em;text-transform:uppercase;font-weight:600;}
+    .btitle{font-size:19px;font-weight:700;letter-spacing:-.3px;line-height:1.1;margin-top:2px;}
+    .btitle em{color:var(--cyan);font-style:normal;}
+    .bright{display:flex;gap:6px;}
+    .ibtn{width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--s2);color:var(--t2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .17s;}
+    .ibtn:active{background:var(--s3);transform:scale(.9);}
+    .ibtn svg{width:15px;height:15px;}
 
-    .lock-logo {
-      font-size: 13px;
-      font-weight: 700;
-      letter-spacing: 0.3em;
-      color: var(--text3);
-      text-transform: uppercase;
-      margin-bottom: 48px;
-    }
+    /* search */
+    .srow{padding:9px 18px;position:relative;}
+    .srow svg{position:absolute;left:31px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--t3);pointer-events:none;}
+    .sbox{width:100%;padding:10px 13px 10px 36px;border-radius:var(--rs);border:1px solid var(--border);background:var(--s2);color:var(--text);font-family:var(--f);font-size:13px;outline:none;transition:border-color .2s;}
+    .sbox:focus{border-color:rgba(34,211,238,.28);}
+    .sbox::placeholder{color:var(--t3);}
 
-    .lock-icon-wrap {
-      width: 96px; height: 96px;
-      border-radius: 28px;
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      display: flex; align-items: center; justify-content: center;
-      margin-bottom: 32px;
-      position: relative;
-      box-shadow: 0 0 60px rgba(0,229,255,0.08);
-    }
-    .lock-icon-wrap svg { width: 44px; height: 44px; }
+    /* chips */
+    .chips{display:flex;gap:7px;padding:5px 18px 13px;overflow-x:auto;scrollbar-width:none;}
+    .chips::-webkit-scrollbar{display:none;}
+    .chip{flex-shrink:0;padding:5px 12px;border-radius:50px;border:1px solid var(--border);background:var(--s2);font-size:11.5px;font-weight:600;color:var(--t2);cursor:pointer;transition:all .17s;white-space:nowrap;display:flex;align-items:center;gap:4px;}
+    .chip.on{background:var(--cyand);border-color:rgba(34,211,238,.27);color:var(--cyan);}
+    .chip .n{background:var(--s3);border-radius:50px;padding:1px 6px;font-size:9.5px;}
+    .chip.on .n{background:rgba(34,211,238,.17);}
 
-    .lock-title {
-      font-size: 32px;
-      font-weight: 800;
-      letter-spacing: -0.5px;
-      margin-bottom: 8px;
-      text-align: center;
-    }
-    .lock-sub {
-      color: var(--text2);
-      font-size: 14px;
-      text-align: center;
-      margin-bottom: 48px;
-      font-weight: 400;
-    }
+    /* list */
+    .plist{flex:1;padding:0 18px 108px;}
+    .slbl{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--t3);font-weight:700;margin:16px 0 7px;}
 
-    /* PIN pad */
-    .pin-display {
-      display: flex; gap: 12px; margin-bottom: 36px;
-    }
-    .pin-dot {
-      width: 14px; height: 14px;
-      border-radius: 50%;
-      border: 2px solid var(--text3);
-      transition: all 0.2s;
-    }
-    .pin-dot.filled {
-      background: var(--accent);
-      border-color: var(--accent);
-      box-shadow: 0 0 12px rgba(0,229,255,0.5);
-    }
-    .pin-dot.error {
-      background: var(--danger);
-      border-color: var(--danger);
-      animation: shake 0.3s ease;
-    }
+    .pcard{background:var(--s1);border:1px solid var(--border);border-radius:var(--r);padding:12px 13px;margin-bottom:7px;display:flex;align-items:center;gap:11px;cursor:pointer;transition:all .17s;position:relative;overflow:hidden;}
+    .pcard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;border-radius:3px 0 0 3px;}
+    .pcard:active{transform:scale(.985);background:var(--s2);}
 
-    @keyframes shake {
-      0%,100% { transform: translateX(0); }
-      25% { transform: translateX(-6px); }
-      75% { transform: translateX(6px); }
-    }
+    .av{width:38px;height:38px;border-radius:10px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:17px;}
+    .pmeta{flex:1;min-width:0;}
+    .pname{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .pusr{font-size:11px;color:var(--t2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:var(--mono);}
+    .pbtns{display:flex;gap:4px;}
+    .pbtn{width:28px;height:28px;border-radius:7px;border:none;background:var(--s2);color:var(--t2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .12s;}
+    .pbtn:active{background:var(--s3);transform:scale(.87);}
+    .pbtn svg{width:12px;height:12px;}
 
-    .pin-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 12px;
-      width: 100%;
-      max-width: 280px;
-    }
-    .pin-btn {
-      height: 68px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      color: var(--text);
-      font-family: var(--font);
-      font-size: 22px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s;
-      display: flex; align-items: center; justify-content: center;
-      flex-direction: column;
-      gap: 2px;
-      position: relative;
-      overflow: hidden;
-    }
-    .pin-btn:active { transform: scale(0.94); background: var(--surface3); }
-    .pin-btn .sub { font-size: 9px; letter-spacing: 0.15em; color: var(--text3); font-weight: 600; }
-    .pin-btn.bio { background: linear-gradient(135deg, rgba(0,229,255,0.1), rgba(124,58,237,0.1)); border-color: rgba(0,229,255,0.2); }
-    .pin-btn.del { color: var(--text2); }
-    .pin-btn.zero { grid-column: 2; }
-
-    .lock-or {
-      color: var(--text3);
-      font-size: 12px;
-      letter-spacing: 0.1em;
-      margin: 24px 0 16px;
-    }
-
-    .bio-btn {
-      display: flex; align-items: center; gap: 10px;
-      padding: 14px 28px;
-      border-radius: 50px;
-      border: 1px solid rgba(0,229,255,0.2);
-      background: rgba(0,229,255,0.05);
-      color: var(--accent);
-      font-family: var(--font);
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-      letter-spacing: 0.02em;
-    }
-    .bio-btn:active { transform: scale(0.97); background: rgba(0,229,255,0.1); }
-    .bio-btn svg { width: 20px; height: 20px; }
-
-    /* ══════════════════════════════════
-       SETUP SCREEN
-    ══════════════════════════════════ */
-    #setupScreen {
-      align-items: center;
-      justify-content: center;
-      padding: 40px 24px;
-    }
-    .setup-step { display: none; flex-direction: column; align-items: center; width: 100%; max-width: 320px; }
-    .setup-step.active { display: flex; }
-    .setup-icon { font-size: 48px; margin-bottom: 20px; }
-    .setup-title { font-size: 26px; font-weight: 800; text-align: center; margin-bottom: 8px; letter-spacing: -0.3px; }
-    .setup-sub { font-size: 14px; color: var(--text2); text-align: center; margin-bottom: 36px; line-height: 1.6; }
-
-    /* ══════════════════════════════════
-       MAIN APP
-    ══════════════════════════════════ */
-    #mainScreen { flex-direction: column; }
-
-    /* Header */
-    .app-header {
-      padding: 56px 20px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      background: var(--bg);
-      border-bottom: 1px solid transparent;
-      transition: border-color 0.3s;
-    }
-    .app-header.scrolled { border-bottom-color: var(--border); }
-
-    .header-left { display: flex; flex-direction: column; }
-    .header-greeting { font-size: 11px; color: var(--text3); letter-spacing: 0.15em; text-transform: uppercase; font-weight: 600; }
-    .header-title { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; margin-top: 2px; }
-    .header-title span { color: var(--accent); }
-
-    .header-actions { display: flex; gap: 8px; }
-    .icon-btn {
-      width: 40px; height: 40px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      color: var(--text2);
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .icon-btn:active { background: var(--surface3); transform: scale(0.94); }
-    .icon-btn svg { width: 18px; height: 18px; }
-
-    /* Search */
-    .search-wrap {
-      padding: 12px 20px;
-      position: relative;
-    }
-    .search-wrap svg {
-      position: absolute;
-      left: 34px; top: 50%;
-      transform: translateY(-50%);
-      width: 16px; height: 16px;
-      color: var(--text3);
-    }
-    .search-input {
-      width: 100%;
-      padding: 12px 16px 12px 40px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      color: var(--text);
-      font-family: var(--font);
-      font-size: 14px;
-      outline: none;
-      transition: border-color 0.2s;
-    }
-    .search-input:focus { border-color: rgba(0,229,255,0.3); }
-    .search-input::placeholder { color: var(--text3); }
-
-    /* Stats bar */
-    .stats-bar {
-      display: flex;
-      gap: 12px;
-      padding: 8px 20px 16px;
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .stats-bar::-webkit-scrollbar { display: none; }
-    .stat-chip {
-      flex-shrink: 0;
-      padding: 8px 16px;
-      border-radius: 50px;
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text2);
-      display: flex; align-items: center; gap: 6px;
-      cursor: pointer;
-      transition: all 0.2s;
-      white-space: nowrap;
-    }
-    .stat-chip.active {
-      background: rgba(0,229,255,0.1);
-      border-color: rgba(0,229,255,0.3);
-      color: var(--accent);
-    }
-    .stat-chip .count {
-      background: var(--surface3);
-      border-radius: 50px;
-      padding: 1px 7px;
-      font-size: 10px;
-    }
-    .stat-chip.active .count {
-      background: rgba(0,229,255,0.2);
-    }
-
-    /* Password list */
-    .pw-list { flex: 1; padding: 0 20px 120px; overflow-y: auto; }
-    .pw-section-title {
-      font-size: 11px;
-      letter-spacing: 0.15em;
-      text-transform: uppercase;
-      color: var(--text3);
-      font-weight: 700;
-      margin: 20px 0 10px;
-    }
-
-    .pw-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 16px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      cursor: pointer;
-      transition: all 0.2s;
-      position: relative;
-      overflow: hidden;
-    }
-    .pw-card::before {
-      content: '';
-      position: absolute;
-      left: 0; top: 0; bottom: 0;
-      width: 3px;
-      border-radius: 3px 0 0 3px;
-      opacity: 0;
-      transition: opacity 0.2s;
-    }
-    .pw-card:active { transform: scale(0.98); background: var(--surface2); }
-    .pw-card:hover::before { opacity: 1; }
-
-    .pw-avatar {
-      width: 44px; height: 44px;
-      border-radius: 12px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 20px;
-      flex-shrink: 0;
-      font-weight: 700;
-    }
-
-    .pw-info { flex: 1; min-width: 0; }
-    .pw-name {
-      font-size: 15px;
-      font-weight: 700;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .pw-user {
-      font-size: 12px;
-      color: var(--text2);
-      margin-top: 2px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      font-family: var(--mono);
-    }
-
-    .pw-actions { display: flex; gap: 6px; }
-    .pw-action-btn {
-      width: 32px; height: 32px;
-      border-radius: 8px;
-      border: none;
-      background: var(--surface2);
-      color: var(--text2);
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-    .pw-action-btn:active { background: var(--surface3); transform: scale(0.9); }
-    .pw-action-btn svg { width: 14px; height: 14px; }
-
-    /* Category colors */
-    .cat-social    { background: rgba(59,130,246,0.15); color: #60a5fa; }
-    .cat-finance   { background: rgba(16,185,129,0.15); color: #34d399; }
-    .cat-shopping  { background: rgba(245,158,11,0.15); color: #fbbf24; }
-    .cat-work      { background: rgba(124,58,237,0.15); color: #a78bfa; }
-    .cat-email     { background: rgba(239,68,68,0.15);  color: #f87171; }
-    .cat-streaming { background: rgba(236,72,153,0.15); color: #f472b6; }
-    .cat-gaming    { background: rgba(20,184,166,0.15); color: #2dd4bf; }
-    .cat-other     { background: rgba(156,163,175,0.15);color: #9ca3af; }
-
-    .card-social::before    { background: #60a5fa; }
-    .card-finance::before   { background: #34d399; }
-    .card-shopping::before  { background: #fbbf24; }
-    .card-work::before      { background: #a78bfa; }
-    .card-email::before     { background: #f87171; }
-    .card-streaming::before { background: #f472b6; }
-    .card-gaming::before    { background: #2dd4bf; }
-    .card-other::before     { background: #9ca3af; }
+    /* cat colors */
+    .social{background:rgba(59,130,246,.13);color:#60a5fa;}
+    .finance{background:rgba(52,211,153,.13);color:#34d399;}
+    .shopping{background:rgba(251,191,36,.13);color:#fbbf24;}
+    .work{background:rgba(129,140,248,.13);color:#818cf8;}
+    .email{background:rgba(251,113,133,.13);color:#fb7185;}
+    .streaming{background:rgba(244,114,182,.13);color:#f472b6;}
+    .gaming{background:rgba(45,212,191,.13);color:#2dd4bf;}
+    .other{background:rgba(148,163,184,.13);color:#94a3b8;}
+    .social::before{background:#60a5fa;} .finance::before{background:#34d399;} .shopping::before{background:#fbbf24;} .work::before{background:#818cf8;} .email::before{background:#fb7185;} .streaming::before{background:#f472b6;} .gaming::before{background:#2dd4bf;} .other::before{background:#94a3b8;}
 
     /* FAB */
-    .fab {
-      position: fixed;
-      bottom: 28px;
-      right: 20px;
-      width: 58px; height: 58px;
-      border-radius: 18px;
-      background: var(--accent);
-      color: #000;
-      border: none;
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer;
-      box-shadow: 0 8px 32px rgba(0,229,255,0.35);
-      transition: all 0.2s;
-      z-index: 200;
-    }
-    .fab:active { transform: scale(0.92); }
-    .fab svg { width: 24px; height: 24px; }
+    .fab{position:fixed;bottom:24px;right:18px;width:52px;height:52px;border-radius:15px;background:var(--cyan);color:#000;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 5px 26px rgba(34,211,238,.3);transition:all .17s;z-index:200;}
+    .fab:active{transform:scale(.9);}
+    .fab svg{width:21px;height:21px;}
 
-    /* ══════════════════════════════════
-       MODAL / BOTTOM SHEET
-    ══════════════════════════════════ */
-    .modal-overlay {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0,0,0,0.7);
-      backdrop-filter: blur(4px);
-      z-index: 300;
-      align-items: flex-end;
-    }
-    .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+    /* MODALS */
+    .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.65);backdrop-filter:blur(5px);z-index:300;align-items:flex-end;}
+    .overlay.open{display:flex;animation:bgi .2s ease;}
+    @keyframes bgi{from{opacity:0}to{opacity:1}}
+    .sheet{width:100%;max-height:92svh;background:var(--s1);border-radius:21px 21px 0 0;border-top:1px solid var(--border2);overflow-y:auto;animation:sup .28s cubic-bezier(.34,1.56,.64,1);}
+    @keyframes sup{from{transform:translateY(100%)}to{transform:translateY(0)}}
+    .dh{width:34px;height:3.5px;background:var(--s4);border-radius:2px;margin:9px auto 0;}
+    .shead{padding:15px 18px 13px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);}
+    .stitle{font-size:15.5px;font-weight:700;letter-spacing:-.2px;}
+    .sclose{width:28px;height:28px;border-radius:7px;border:none;background:var(--s3);color:var(--t2);display:flex;align-items:center;justify-content:center;cursor:pointer;}
+    .sclose svg{width:13px;height:13px;}
+    .sbody{padding:17px;}
 
-    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
-    @keyframes slideDown { from { transform: translateY(0); } to { transform: translateY(100%); } }
+    /* FORMS */
+    .fg{margin-bottom:13px;}
+    .fl{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--t3);font-weight:700;margin-bottom:5px;display:block;}
+    .fi,.fsel{width:100%;padding:10px 13px;border-radius:var(--rs);border:1px solid var(--border);background:var(--s2);color:var(--text);font-family:var(--f);font-size:13px;outline:none;transition:border-color .2s;-webkit-appearance:none;}
+    .fi:focus,.fsel:focus{border-color:rgba(34,211,238,.3);}
+    .fi::placeholder{color:var(--t3);}
+    .pwrap{position:relative;}
+    .pwrap .fi{padding-right:40px;font-family:var(--mono);font-size:12.5px;letter-spacing:.06em;}
+    .eye{position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:var(--t3);cursor:pointer;padding:3px;display:flex;}
+    .eye svg{width:14px;height:14px;}
+    .stbar{height:2.5px;border-radius:2px;background:var(--s3);margin-top:5px;overflow:hidden;}
+    .stfill{height:100%;border-radius:2px;transition:width .3s,background .3s;}
+    .catgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
+    .copt{padding:8px 5px;border-radius:9px;border:1px solid var(--border);background:var(--s2);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;font-size:10px;font-weight:600;color:var(--t2);transition:all .14s;}
+    .copt .ico{font-size:17px;}
+    .copt.sel{border-color:var(--cyan);color:var(--cyan);background:var(--cyand);}
 
-    .modal-sheet {
-      width: 100%;
-      max-height: 92vh;
-      background: var(--surface);
-      border-radius: 24px 24px 0 0;
-      border-top: 1px solid var(--border);
-      overflow-y: auto;
-      animation: slideUp 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
+    /* buttons */
+    .btn{width:100%;padding:12px;border-radius:var(--rs);border:none;font-family:var(--f);font-size:13.5px;font-weight:700;cursor:pointer;transition:all .17s;display:flex;align-items:center;justify-content:center;gap:6px;}
+    .btn:active{transform:scale(.97);opacity:.88;}
+    .bcyan{background:var(--cyan);color:#000;margin-top:5px;}
+    .bghost{background:var(--s3);color:var(--t2);margin-top:5px;border:1px solid var(--border);}
+    .bdanger{background:rgba(244,63,94,.1);color:var(--danger);margin-top:5px;border:1px solid rgba(244,63,94,.2);}
+    .bgen{padding:9px 13px;border-radius:var(--rs);border:1px solid rgba(34,211,238,.2);background:rgba(34,211,238,.06);color:var(--cyan);font-family:var(--f);font-size:11.5px;font-weight:700;cursor:pointer;width:100%;margin-top:6px;transition:all .17s;}
+    .bgen:active{background:rgba(34,211,238,.12);}
 
-    .modal-handle {
-      width: 40px; height: 4px;
-      background: var(--surface3);
-      border-radius: 2px;
-      margin: 12px auto 0;
-    }
+    /* view */
+    .vav{width:56px;height:56px;border-radius:15px;font-size:25px;display:flex;align-items:center;justify-content:center;margin:0 auto 9px;}
+    .vname{font-size:19px;font-weight:700;text-align:center;letter-spacing:-.3px;}
+    .vcr{text-align:center;margin-bottom:18px;}
+    .cbadge{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:50px;font-size:10.5px;font-weight:700;margin-top:4px;}
+    .drow{background:var(--s2);border:1px solid var(--border);border-radius:var(--rs);padding:11px 13px;margin-bottom:7px;display:flex;align-items:center;justify-content:space-between;gap:9px;}
+    .dlbl{font-size:9.5px;color:var(--t3);letter-spacing:.12em;text-transform:uppercase;font-weight:700;margin-bottom:3px;}
+    .dval{font-family:var(--mono);font-size:12.5px;word-break:break-all;}
+    .cpbtn{flex-shrink:0;padding:5px 10px;border-radius:6px;border:1px solid var(--border);background:var(--s3);color:var(--t2);font-family:var(--f);font-size:10.5px;font-weight:700;cursor:pointer;transition:all .14s;}
+    .cpbtn:active{background:var(--cyand);color:var(--cyan);}
+    .cpbtn.ok{color:var(--ok);border-color:rgba(52,211,153,.27);}
 
-    .modal-header {
-      padding: 20px 20px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-    }
-    .modal-title { font-size: 18px; font-weight: 800; letter-spacing: -0.2px; }
-    .modal-close {
-      width: 32px; height: 32px;
-      border-radius: 8px;
-      border: none;
-      background: var(--surface2);
-      color: var(--text2);
-      display: flex; align-items: center; justify-content: center;
-      cursor: pointer;
-    }
-    .modal-close svg { width: 16px; height: 16px; }
+    /* import */
+    .itabs{display:flex;gap:5px;margin-bottom:13px;}
+    .itab{flex:1;padding:8px;border-radius:var(--rs);border:1px solid var(--border);background:var(--s2);color:var(--t2);font-family:var(--f);font-size:11.5px;font-weight:600;cursor:pointer;transition:all .17s;text-align:center;}
+    .itab.on{background:var(--cyand);border-color:rgba(34,211,238,.27);color:var(--cyan);}
+    .dropz{border:2px dashed var(--border2);border-radius:var(--r);padding:28px 18px;text-align:center;cursor:pointer;transition:all .2s;background:var(--s2);}
+    .dropz.drag{border-color:var(--cyan);background:var(--cyand);}
+    .dropz .di{font-size:34px;margin-bottom:9px;}
+    .dropz h3{font-size:14px;font-weight:700;margin-bottom:4px;}
+    .dropz p{font-size:12px;color:var(--t2);line-height:1.55;}
+    .dropz input{display:none;}
+    .iprev{background:var(--s2);border:1px solid var(--border);border-radius:var(--r);padding:13px;margin-top:12px;display:none;}
+    .iprev.show{display:block;}
+    .pcount{font-size:13px;font-weight:700;margin-bottom:7px;}
+    .pcount span{color:var(--cyan);}
+    .psamp{font-family:var(--mono);font-size:11px;color:var(--t2);line-height:1.6;}
+    .sinfo{background:var(--s2);border:1px solid var(--border);border-radius:var(--rs);padding:11px 13px;margin-bottom:11px;}
+    .sinfo h4{font-size:12.5px;font-weight:700;margin-bottom:6px;}
+    .sinfo ol{padding-left:16px;}
+    .sinfo li{font-size:12px;color:var(--t2);line-height:1.7;}
+    .sinfo a{color:var(--cyan);text-decoration:none;font-weight:600;}
 
-    .modal-body { padding: 20px; }
+    /* generator */
+    .gout{background:var(--s2);border:1px solid var(--border);border-radius:var(--rs);padding:15px;margin-bottom:13px;min-height:52px;font-family:var(--mono);font-size:14px;word-break:break-all;letter-spacing:.04em;line-height:1.5;color:var(--cyan);}
+    .opts{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:13px;}
+    .oc{display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;}
+    .oc input{accent-color:var(--cyan);width:14px;height:14px;}
 
-    /* Form */
-    .form-group { margin-bottom: 16px; }
-    .form-label { font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text3); font-weight: 700; margin-bottom: 8px; display: block; }
-    .form-input, .form-select {
-      width: 100%;
-      padding: 13px 16px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      color: var(--text);
-      font-family: var(--font);
-      font-size: 14px;
-      outline: none;
-      transition: border-color 0.2s;
-      -webkit-appearance: none;
-    }
-    .form-input:focus, .form-select:focus { border-color: rgba(0,229,255,0.4); }
-    .form-input::placeholder { color: var(--text3); }
+    /* empty */
+    .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:60px 28px;text-align:center;color:var(--t3);}
+    .empty .ei{font-size:42px;margin-bottom:13px;}
+    .empty h3{font-size:14.5px;font-weight:700;color:var(--t2);margin-bottom:5px;}
+    .empty p{font-size:12.5px;line-height:1.6;}
 
-    .pw-field-wrap { position: relative; }
-    .pw-field-wrap .form-input { padding-right: 48px; font-family: var(--mono); letter-spacing: 0.1em; }
-    .pw-toggle {
-      position: absolute;
-      right: 12px; top: 50%;
-      transform: translateY(-50%);
-      background: none; border: none;
-      color: var(--text3);
-      cursor: pointer;
-      padding: 4px;
-    }
-    .pw-toggle svg { width: 16px; height: 16px; }
+    /* toast */
+    .toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(10px);background:var(--s3);border:1px solid var(--border2);border-radius:50px;padding:8px 16px;font-size:12.5px;font-weight:600;color:var(--text);white-space:nowrap;z-index:9000;opacity:0;transition:all .26s;pointer-events:none;}
+    .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
-    .cat-grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-    .cat-option {
-      padding: 10px 8px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface2);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      cursor: pointer;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--text2);
-      transition: all 0.15s;
-    }
-    .cat-option .emoji { font-size: 20px; }
-    .cat-option.selected { border-color: var(--accent); color: var(--accent); background: rgba(0,229,255,0.08); }
-
-    .gen-btn {
-      padding: 10px 16px;
-      border-radius: var(--radius-sm);
-      border: 1px solid rgba(0,229,255,0.2);
-      background: rgba(0,229,255,0.05);
-      color: var(--accent);
-      font-family: var(--font);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      cursor: pointer;
-      width: 100%;
-      margin-top: 8px;
-      transition: all 0.2s;
-    }
-    .gen-btn:active { background: rgba(0,229,255,0.1); }
-
-    .strength-bar {
-      height: 3px;
-      border-radius: 2px;
-      background: var(--surface3);
-      margin-top: 8px;
-      overflow: hidden;
-    }
-    .strength-fill {
-      height: 100%;
-      border-radius: 2px;
-      transition: width 0.3s, background 0.3s;
-    }
-
-    /* Primary button */
-    .btn-primary {
-      width: 100%;
-      padding: 15px;
-      border-radius: var(--radius-sm);
-      border: none;
-      background: var(--accent);
-      color: #000;
-      font-family: var(--font);
-      font-size: 15px;
-      font-weight: 800;
-      letter-spacing: 0.02em;
-      cursor: pointer;
-      transition: all 0.2s;
-      margin-top: 8px;
-    }
-    .btn-primary:active { transform: scale(0.98); opacity: 0.9; }
-    .btn-danger {
-      background: transparent;
-      color: var(--danger);
-      border: 1px solid rgba(239,68,68,0.3);
-      margin-top: 8px;
-    }
-
-    /* ── VIEW PASSWORD MODAL ── */
-    .view-avatar {
-      width: 64px; height: 64px;
-      border-radius: 18px;
-      font-size: 30px;
-      display: flex; align-items: center; justify-content: center;
-      margin: 0 auto 12px;
-    }
-    .view-name { font-size: 22px; font-weight: 800; text-align: center; margin-bottom: 4px; }
-    .view-cat { font-size: 12px; text-align: center; margin-bottom: 24px; }
-
-    .detail-row {
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: var(--radius-sm);
-      padding: 14px 16px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .detail-label { font-size: 11px; color: var(--text3); letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; margin-bottom: 4px; }
-    .detail-value { font-family: var(--mono); font-size: 14px; font-weight: 400; word-break: break-all; }
-    .copy-btn {
-      padding: 6px 12px;
-      border-radius: 6px;
-      border: 1px solid var(--border);
-      background: var(--surface3);
-      color: var(--text2);
-      font-family: var(--font);
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
-      cursor: pointer;
-      flex-shrink: 0;
-      margin-left: 12px;
-      transition: all 0.15s;
-    }
-    .copy-btn:active { background: rgba(0,229,255,0.15); color: var(--accent); }
-    .copy-btn.copied { color: var(--success); border-color: rgba(16,185,129,0.3); }
-
-    /* Toast */
-    .toast {
-      position: fixed;
-      bottom: 100px;
-      left: 50%;
-      transform: translateX(-50%) translateY(20px);
-      background: var(--surface2);
-      border: 1px solid var(--border);
-      border-radius: 50px;
-      padding: 10px 20px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      white-space: nowrap;
-      z-index: 999;
-      opacity: 0;
-      transition: all 0.3s;
-      pointer-events: none;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-    /* Empty state */
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 80px 40px;
-      text-align: center;
-      color: var(--text3);
-    }
-    .empty-state .emoji { font-size: 48px; margin-bottom: 16px; }
-    .empty-state h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; color: var(--text2); }
-    .empty-state p { font-size: 13px; line-height: 1.6; }
-
-    /* Scrollbar */
-    ::-webkit-scrollbar { width: 4px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: var(--surface3); border-radius: 2px; }
-
-    /* Pulse animation for bio */
-    @keyframes pulse {
-      0%,100% { box-shadow: 0 0 0 0 rgba(0,229,255,0.4); }
-      50% { box-shadow: 0 0 0 12px rgba(0,229,255,0); }
-    }
-    .bio-pulse { animation: pulse 2s infinite; }
-
-    /* Category badge */
-    .cat-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-      padding: 4px 10px;
-      border-radius: 50px;
-      font-size: 11px;
-      font-weight: 700;
-    }
+    ::-webkit-scrollbar{width:3px;}
+    ::-webkit-scrollbar-thumb{background:var(--s4);border-radius:2px;}
+    input[type=range]{width:100%;accent-color:var(--cyan);}
   </style>
 </head>
 <body>
 
-<!-- ════════════════════════════════════
-     SETUP SCREEN
-════════════════════════════════════ -->
+<!-- SETUP -->
 <div id="setupScreen" class="screen">
-  <!-- Step 1: Welcome -->
-  <div class="setup-step active" id="setupStep1">
-    <div class="setup-icon">🔐</div>
-    <h1 class="setup-title">Welcome to<br/>KeyVault</h1>
-    <p class="setup-sub">Your passwords, encrypted and protected. Let's set up your vault in seconds.</p>
-    <button class="btn-primary" onclick="nextSetupStep()">Get Started</button>
+  <div class="sc on" id="s1">
+    <div class="si">🔐</div>
+    <h1 class="sh">Welcome to KeyVault</h1>
+    <p class="sp">Your personal encrypted password manager. Everything stays on your device — private, secure, always yours.</p>
+    <button class="btn bcyan" onclick="goS(2)">Get Started →</button>
   </div>
-
-  <!-- Step 2: Create PIN -->
-  <div class="setup-step" id="setupStep2">
-    <div class="setup-icon">🔢</div>
-    <h1 class="setup-title">Create your PIN</h1>
-    <p class="setup-sub">Choose a 6-digit PIN to protect your vault.</p>
-    <div class="pin-display" id="setupPinDisplay">
-      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
-      <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
-    </div>
-    <div class="pin-grid">
-      <button class="pin-btn" onclick="setupPinPress('1')">1<span class="sub"></span></button>
-      <button class="pin-btn" onclick="setupPinPress('2')">2<span class="sub">ABC</span></button>
-      <button class="pin-btn" onclick="setupPinPress('3')">3<span class="sub">DEF</span></button>
-      <button class="pin-btn" onclick="setupPinPress('4')">4<span class="sub">GHI</span></button>
-      <button class="pin-btn" onclick="setupPinPress('5')">5<span class="sub">JKL</span></button>
-      <button class="pin-btn" onclick="setupPinPress('6')">6<span class="sub">MNO</span></button>
-      <button class="pin-btn" onclick="setupPinPress('7')">7<span class="sub">PQRS</span></button>
-      <button class="pin-btn" onclick="setupPinPress('8')">8<span class="sub">TUV</span></button>
-      <button class="pin-btn" onclick="setupPinPress('9')">9<span class="sub">WXYZ</span></button>
-      <button class="pin-btn zero" onclick="setupPinPress('0')">0</button>
-      <button class="pin-btn del" onclick="setupPinDel()">⌫</button>
+  <div class="sc" id="s2">
+    <div class="si">🔢</div>
+    <h1 class="sh" id="s2h">Create a 6-digit PIN</h1>
+    <p class="sp" id="s2p">This PIN protects access to your vault.</p>
+    <div class="dots" id="sDots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+    <div class="pgrid">
+      <button class="pk" onclick="sp('1')">1</button>
+      <button class="pk" onclick="sp('2')">2<span class="sl">ABC</span></button>
+      <button class="pk" onclick="sp('3')">3<span class="sl">DEF</span></button>
+      <button class="pk" onclick="sp('4')">4<span class="sl">GHI</span></button>
+      <button class="pk" onclick="sp('5')">5<span class="sl">JKL</span></button>
+      <button class="pk" onclick="sp('6')">6<span class="sl">MNO</span></button>
+      <button class="pk" onclick="sp('7')">7<span class="sl">PQRS</span></button>
+      <button class="pk" onclick="sp('8')">8<span class="sl">TUV</span></button>
+      <button class="pk" onclick="sp('9')">9<span class="sl">WXYZ</span></button>
+      <button class="pk z" onclick="sp('0')">0</button>
+      <button class="pk dk" onclick="sd()">⌫</button>
     </div>
   </div>
-
-  <!-- Step 3: Biometric -->
-  <div class="setup-step" id="setupStep3">
-    <div class="setup-icon">👆</div>
-    <h1 class="setup-title">Enable Biometrics</h1>
-    <p class="setup-sub">Use your fingerprint or face to unlock KeyVault instantly.</p>
-    <button class="btn-primary" onclick="setupBiometric()">Enable Biometrics</button>
-    <button class="btn-primary btn-danger" style="background:transparent;color:var(--text2);border:none;margin-top:12px;" onclick="finishSetup()">Skip for now</button>
+  <div class="sc" id="s3">
+    <div class="si">👆</div>
+    <h1 class="sh">Enable Biometrics</h1>
+    <p class="sp">Use fingerprint or Face ID to unlock instantly. Your PIN always works as backup.</p>
+    <button class="btn bcyan" onclick="setupBio()">Enable Fingerprint / Face ID</button>
+    <button class="btn bghost" style="margin-top:9px" onclick="finishSetup()">Skip, use PIN only</button>
   </div>
 </div>
 
-<!-- ════════════════════════════════════
-     LOCK SCREEN
-════════════════════════════════════ -->
+<!-- LOCK -->
 <div id="lockScreen" class="screen">
-  <div class="lock-glow"></div>
-  <div class="lock-glow2"></div>
-
-  <div class="lock-logo">KeyVault</div>
-
-  <div class="lock-icon-wrap">
-    <svg viewBox="0 0 24 24" fill="none" stroke="url(#grad)" stroke-width="1.5">
-      <defs>
-        <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" style="stop-color:#00e5ff"/>
-          <stop offset="100%" style="stop-color:#7c3aed"/>
-        </linearGradient>
-      </defs>
-      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+  <div class="gt"></div><div class="gb"></div>
+  <div class="lb">KeyVault</div>
+  <div class="li">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke="url(#lg)">
+      <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#22d3ee"/><stop offset="100%" stop-color="#818cf8"/></linearGradient></defs>
+      <rect x="3" y="11" width="18" height="11" rx="2.5"/>
+      <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
     </svg>
   </div>
-
-  <h1 class="lock-title">Your Vault</h1>
-  <p class="lock-sub">Enter PIN to unlock</p>
-
-  <div class="pin-display" id="lockPinDisplay">
-    <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
-    <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
-  </div>
-
-  <div class="pin-grid">
-    <button class="pin-btn" onclick="lockPinPress('1')">1</button>
-    <button class="pin-btn" onclick="lockPinPress('2')">2<span class="sub">ABC</span></button>
-    <button class="pin-btn" onclick="lockPinPress('3')">3<span class="sub">DEF</span></button>
-    <button class="pin-btn" onclick="lockPinPress('4')">4<span class="sub">GHI</span></button>
-    <button class="pin-btn" onclick="lockPinPress('5')">5<span class="sub">JKL</span></button>
-    <button class="pin-btn" onclick="lockPinPress('6')">6<span class="sub">MNO</span></button>
-    <button class="pin-btn" onclick="lockPinPress('7')">7<span class="sub">PQRS</span></button>
-    <button class="pin-btn" onclick="lockPinPress('8')">8<span class="sub">TUV</span></button>
-    <button class="pin-btn" onclick="lockPinPress('9')">9<span class="sub">WXYZ</span></button>
-    <button class="pin-btn bio" onclick="triggerBiometric()" id="bioBtnLock">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:22px;height:22px;color:var(--accent)">
+  <h1 class="lh">Your Vault</h1>
+  <p class="ls">Enter your PIN to unlock</p>
+  <div class="dots" id="lDots"><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>
+  <div class="pgrid">
+    <button class="pk" onclick="lp('1')">1</button>
+    <button class="pk" onclick="lp('2')">2<span class="sl">ABC</span></button>
+    <button class="pk" onclick="lp('3')">3<span class="sl">DEF</span></button>
+    <button class="pk" onclick="lp('4')">4<span class="sl">GHI</span></button>
+    <button class="pk" onclick="lp('5')">5<span class="sl">JKL</span></button>
+    <button class="pk" onclick="lp('6')">6<span class="sl">MNO</span></button>
+    <button class="pk" onclick="lp('7')">7<span class="sl">PQRS</span></button>
+    <button class="pk" onclick="lp('8')">8<span class="sl">TUV</span></button>
+    <button class="pk" onclick="lp('9')">9<span class="sl">WXYZ</span></button>
+    <button class="pk bk" onclick="trigBio()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#22d3ee" stroke-width="1.6" width="21" height="21">
         <path d="M12 1C9.3 1 7 3.1 7 5.8V12c0 2.8 2.3 5 5 5s5-2.2 5-5V5.8C17 3.1 14.7 1 12 1z"/>
-        <path d="M12 1v6M9 4.5C9 3 10.3 2 12 2M15 4.5C15 3 13.7 2 12 2M7 9.5C5.5 9 4 7.5 4 5.8M17 9.5C18.5 9 20 7.5 20 5.8M9 17.5C9 20 10.3 22 12 22s3-2 3-4.5"/>
+        <path d="M9 17.5C9 20 10.3 22 12 22s3-2 3-4.5"/>
       </svg>
     </button>
-    <button class="pin-btn zero" onclick="lockPinPress('0')">0</button>
-    <button class="pin-btn del" onclick="lockPinDel()">⌫</button>
+    <button class="pk z" onclick="lp('0')">0</button>
+    <button class="pk dk" onclick="ld()">⌫</button>
   </div>
-
-  <div class="lock-or">— or —</div>
-  <button class="bio-btn bio-pulse" id="bioBtnMain" onclick="triggerBiometric()">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+  <div class="lsep">— or —</div>
+  <button class="bpill" onclick="trigBio()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
       <path d="M12 1C9.3 1 7 3.1 7 5.8V12c0 2.8 2.3 5 5 5s5-2.2 5-5V5.8C17 3.1 14.7 1 12 1z"/>
-      <path d="M12 1v6M9 17.5C9 20 10.3 22 12 22s3-2 3-4.5"/>
+      <path d="M9 17.5C9 20 10.3 22 12 22s3-2 3-4.5"/>
     </svg>
     Use Biometrics
   </button>
 </div>
 
-<!-- ════════════════════════════════════
-     MAIN SCREEN
-════════════════════════════════════ -->
+<!-- MAIN -->
 <div id="mainScreen" class="screen">
-  <div class="app-header" id="appHeader">
-    <div class="header-left">
-      <span class="header-greeting">Your Vault</span>
-      <span class="header-title">Key<span>Vault</span> 🔐</span>
+  <div class="abar" id="abar">
+    <div>
+      <div class="brow">Your Vault</div>
+      <div class="btitle">Key<em>Vault</em> 🔐</div>
     </div>
-    <div class="header-actions">
-      <button class="icon-btn" onclick="openPassGen()" title="Password Generator">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
-        </svg>
+    <div class="bright">
+      <button class="ibtn" onclick="openImport()" title="Import from Google">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
       </button>
-      <button class="icon-btn" onclick="lockVault()" title="Lock">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-        </svg>
+      <button class="ibtn" onclick="openGen()" title="Generator">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      </button>
+      <button class="ibtn" onclick="lockV()" title="Lock">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
       </button>
     </div>
   </div>
-
-  <div class="search-wrap">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-      <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-    </svg>
-    <input class="search-input" id="searchInput" type="search" placeholder="Search passwords..." oninput="renderList()" />
+  <div class="srow">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input class="sbox" id="sbox" type="search" placeholder="Search passwords…" oninput="renderList()"/>
   </div>
-
-  <div class="stats-bar" id="statsBar"></div>
-
-  <div class="pw-list" id="pwList"></div>
-
-  <button class="fab" onclick="openAddModal()">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-      <line x1="12" y1="5" x2="12" y2="19"></line>
-      <line x1="5" y1="12" x2="19" y2="12"></line>
-    </svg>
+  <div class="chips" id="chips"></div>
+  <div class="plist" id="plist"></div>
+  <button class="fab" onclick="openAdd()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
   </button>
 </div>
 
-<!-- ════════════════════════════════════
-     ADD / EDIT MODAL
-════════════════════════════════════ -->
-<div class="modal-overlay" id="addModal">
-  <div class="modal-sheet">
-    <div class="modal-handle"></div>
-    <div class="modal-header">
-      <span class="modal-title" id="modalTitle">Add Password</span>
-      <button class="modal-close" onclick="closeModal('addModal')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
+<!-- ADD/EDIT MODAL -->
+<div class="overlay" id="mAdd">
+  <div class="sheet">
+    <div class="dh"></div>
+    <div class="shead"><span class="stitle" id="mAddT">Add Password</span>
+      <button class="sclose" onclick="closeM('mAdd')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
-    <div class="modal-body">
-      <div class="form-group">
-        <label class="form-label">Site / App Name</label>
-        <input class="form-input" id="fName" placeholder="e.g. Gmail, Instagram" />
-      </div>
-      <div class="form-group">
-        <label class="form-label">Username / Email</label>
-        <input class="form-input" id="fUser" placeholder="your@email.com" type="email" />
-      </div>
-      <div class="form-group">
-        <label class="form-label">Password</label>
-        <div class="pw-field-wrap">
-          <input class="form-input" id="fPass" placeholder="••••••••••" type="password" oninput="updateStrength()" />
-          <button class="pw-toggle" onclick="togglePwVis('fPass', this)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-              <circle cx="12" cy="12" r="3"></circle>
-            </svg>
-          </button>
+    <div class="sbody">
+      <div class="fg"><label class="fl">Site / App Name *</label><input class="fi" id="fN" placeholder="e.g. Gmail, Instagram"/></div>
+      <div class="fg"><label class="fl">Username / Email</label><input class="fi" id="fU" placeholder="you@email.com" type="email"/></div>
+      <div class="fg">
+        <label class="fl">Password *</label>
+        <div class="pwrap"><input class="fi" id="fP" placeholder="••••••••" type="password" oninput="calcStr()"/>
+          <button class="eye" onclick="toggleEye('fP')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
         </div>
-        <div class="strength-bar"><div class="strength-fill" id="strengthFill"></div></div>
-        <button class="gen-btn" onclick="generatePassword()">⚡ Generate Strong Password</button>
+        <div class="stbar"><div class="stfill" id="stf"></div></div>
+        <button class="bgen" onclick="quickGen()">⚡ Generate strong password</button>
       </div>
-      <div class="form-group">
-        <label class="form-label">URL (optional)</label>
-        <input class="form-input" id="fUrl" placeholder="https://..." type="url" />
-      </div>
-      <div class="form-group">
-        <label class="form-label">Category</label>
-        <div class="cat-grid" id="catGrid"></div>
-      </div>
-      <div class="form-group">
-        <label class="form-label">Notes (optional)</label>
-        <input class="form-input" id="fNotes" placeholder="Any extra info..." />
-      </div>
-      <button class="btn-primary" id="saveBtn" onclick="savePassword()">Save Password</button>
-      <button class="btn-primary btn-danger" id="deleteBtn" onclick="deletePassword()" style="display:none;">Delete</button>
+      <div class="fg"><label class="fl">Website URL</label><input class="fi" id="fURL" placeholder="https://…" type="url"/></div>
+      <div class="fg"><label class="fl">Category</label><div class="catgrid" id="catgrid"></div></div>
+      <div class="fg"><label class="fl">Notes</label><input class="fi" id="fNotes" placeholder="Any extra info…"/></div>
+      <button class="btn bcyan" onclick="savePW()">Save Password</button>
+      <button class="btn bdanger" id="delBtn" onclick="deletePW()" style="display:none">Delete Password</button>
     </div>
   </div>
 </div>
 
-<!-- ════════════════════════════════════
-     VIEW PASSWORD MODAL
-════════════════════════════════════ -->
-<div class="modal-overlay" id="viewModal">
-  <div class="modal-sheet">
-    <div class="modal-handle"></div>
-    <div class="modal-header">
-      <span class="modal-title">Password Details</span>
-      <button class="modal-close" onclick="closeModal('viewModal')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
+<!-- VIEW MODAL -->
+<div class="overlay" id="mView">
+  <div class="sheet">
+    <div class="dh"></div>
+    <div class="shead"><span class="stitle">Password Details</span>
+      <button class="sclose" onclick="closeM('mView')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
-    <div class="modal-body" id="viewModalBody"></div>
+    <div class="sbody" id="viewBody"></div>
   </div>
 </div>
 
-<!-- ════════════════════════════════════
-     PASSWORD GENERATOR MODAL
-════════════════════════════════════ -->
-<div class="modal-overlay" id="genModal">
-  <div class="modal-sheet">
-    <div class="modal-handle"></div>
-    <div class="modal-header">
-      <span class="modal-title">⚡ Password Generator</span>
-      <button class="modal-close" onclick="closeModal('genModal')">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line>
-        </svg>
-      </button>
+<!-- GENERATOR MODAL -->
+<div class="overlay" id="mGen">
+  <div class="sheet">
+    <div class="dh"></div>
+    <div class="shead"><span class="stitle">⚡ Password Generator</span>
+      <button class="sclose" onclick="closeM('mGen')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     </div>
-    <div class="modal-body">
-      <div style="background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:16px;margin-bottom:16px;">
-        <div style="font-family:var(--mono);font-size:18px;word-break:break-all;min-height:28px;letter-spacing:0.05em;" id="genOutput">Click Generate</div>
+    <div class="sbody">
+      <div class="gout" id="gout">Tap Generate</div>
+      <div class="fg"><label class="fl">Length: <span id="lenlbl">16</span> characters</label><input type="range" id="lenr" min="8" max="40" value="16" oninput="document.getElementById('lenlbl').textContent=this.value"/></div>
+      <div class="opts">
+        <label class="oc"><input type="checkbox" id="gU" checked/> Uppercase A–Z</label>
+        <label class="oc"><input type="checkbox" id="gL" checked/> Lowercase a–z</label>
+        <label class="oc"><input type="checkbox" id="gN" checked/> Numbers 0–9</label>
+        <label class="oc"><input type="checkbox" id="gS" checked/> Symbols !@#…</label>
       </div>
-      <div class="form-group">
-        <label class="form-label">Length: <span id="lenLabel">16</span></label>
-        <input type="range" id="lenSlider" min="8" max="32" value="16" style="width:100%;accent-color:var(--accent);" oninput="document.getElementById('lenLabel').textContent=this.value" />
-      </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-          <input type="checkbox" id="genUpper" checked style="accent-color:var(--accent);" /> Uppercase
-        </label>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-          <input type="checkbox" id="genLower" checked style="accent-color:var(--accent);" /> Lowercase
-        </label>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-          <input type="checkbox" id="genNums" checked style="accent-color:var(--accent);" /> Numbers
-        </label>
-        <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-          <input type="checkbox" id="genSyms" checked style="accent-color:var(--accent);" /> Symbols
-        </label>
-      </div>
-      <button class="gen-btn" onclick="runGenerator()">⚡ Generate</button>
-      <button class="btn-primary" onclick="copyGenerated()" style="margin-top:8px;">Copy Password</button>
+      <button class="bgen" onclick="runGen()">⚡ Generate</button>
+      <button class="btn bcyan" onclick="copyGen()">Copy Password</button>
     </div>
   </div>
 </div>
 
-<!-- TOAST -->
+<!-- IMPORT MODAL -->
+<div class="overlay" id="mImport">
+  <div class="sheet">
+    <div class="dh"></div>
+    <div class="shead"><span class="stitle">📥 Import Passwords</span>
+      <button class="sclose" onclick="closeM('mImport')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="sbody">
+      <div class="itabs">
+        <button class="itab on" onclick="switchTab('google',this)">Google</button>
+        <button class="itab" onclick="switchTab('csv',this)">Any CSV</button>
+        <button class="itab" onclick="switchTab('manual',this)">Paste CSV</button>
+      </div>
+
+      <!-- Google tab -->
+      <div id="tabG">
+        <div class="sinfo">
+          <h4>📋 Export from Google Password Manager</h4>
+          <ol>
+            <li>Open Chrome → go to <a href="https://passwords.google.com" target="_blank" rel="noopener">passwords.google.com</a></li>
+            <li>Tap ⚙️ Settings (top right)</li>
+            <li>Tap <strong>Export passwords</strong> → verify identity</li>
+            <li>Save the <strong>Google Passwords.csv</strong> file</li>
+            <li>Upload it below 👇</li>
+          </ol>
+        </div>
+        <div class="dropz" id="dz" onclick="document.getElementById('f1').click()">
+          <input type="file" id="f1" accept=".csv,text/csv" onchange="handleFile(this.files[0])"/>
+          <div class="di">📂</div>
+          <h3>Tap to select CSV file</h3>
+          <p>Select the exported<br/><strong>Google Passwords.csv</strong></p>
+        </div>
+        <div class="iprev" id="iprev1">
+          <div class="pcount" id="pc1"></div>
+          <div class="psamp" id="ps1"></div>
+          <button class="btn bcyan" style="margin-top:10px" onclick="doImport()">Import All Passwords →</button>
+        </div>
+      </div>
+
+      <!-- CSV tab -->
+      <div id="tabC" style="display:none">
+        <div class="sinfo">
+          <h4>📄 Supported CSV columns</h4>
+          <ol>
+            <li><strong>name</strong> — site or app name</li>
+            <li><strong>username</strong> — email or username</li>
+            <li><strong>password</strong> — the password</li>
+            <li><strong>url</strong> — website (optional)</li>
+          </ol>
+        </div>
+        <div class="dropz" onclick="document.getElementById('f2').click()">
+          <input type="file" id="f2" accept=".csv" onchange="handleFile(this.files[0])"/>
+          <div class="di">📋</div>
+          <h3>Tap to select CSV file</h3>
+          <p>Supports any password manager CSV export</p>
+        </div>
+        <div class="iprev" id="iprev2">
+          <div class="pcount" id="pc2"></div>
+          <button class="btn bcyan" style="margin-top:8px" onclick="doImport()">Import All →</button>
+        </div>
+      </div>
+
+      <!-- Manual tab -->
+      <div id="tabM" style="display:none">
+        <p style="font-size:12.5px;color:var(--t2);line-height:1.6;margin-bottom:12px">Paste CSV text directly. First row must be the header with columns: name, username, password, url</p>
+        <textarea id="manCSV" class="fi" rows="6" style="resize:vertical;font-family:var(--mono);font-size:11.5px;" placeholder="name,username,password,url&#10;Gmail,me@gmail.com,MyPass123,https://gmail.com"></textarea>
+        <button class="btn bcyan" style="margin-top:9px" onclick="manImport()">Parse & Import</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
-// ══════════════════════════════════════════════════
-// STATE
-// ══════════════════════════════════════════════════
-const CATEGORIES = [
-  { id: 'social',    label: 'Social',    emoji: '💬' },
-  { id: 'finance',   label: 'Finance',   emoji: '💳' },
-  { id: 'shopping',  label: 'Shopping',  emoji: '🛒' },
-  { id: 'work',      label: 'Work',      emoji: '💼' },
-  { id: 'email',     label: 'Email',     emoji: '📧' },
-  { id: 'streaming', label: 'Stream',    emoji: '🎬' },
-  { id: 'gaming',    label: 'Gaming',    emoji: '🎮' },
-  { id: 'other',     label: 'Other',     emoji: '🔑' },
+/* ═══════════════ CONSTANTS ═══════════════ */
+const CATS=[
+  {id:'social',label:'Social',ico:'💬'},
+  {id:'finance',label:'Finance',ico:'💳'},
+  {id:'shopping',label:'Shopping',ico:'🛒'},
+  {id:'work',label:'Work',ico:'💼'},
+  {id:'email',label:'Email',ico:'📧'},
+  {id:'streaming',label:'Stream',ico:'🎬'},
+  {id:'gaming',label:'Gaming',ico:'🎮'},
+  {id:'other',label:'Other',ico:'🔑'},
 ];
-
-let state = {
-  passwords: [],
-  setupPin: '',
-  enteredPin: '',
-  setupStep: 1,
-  editingId: null,
-  selectedCat: 'all',
-  biometricEnabled: false,
-};
-
-// ── Load from localStorage ──
-function loadState() {
-  try {
-    const raw = localStorage.getItem('kv_data');
-    if (raw) {
-      const d = JSON.parse(raw);
-      state.passwords = d.passwords || [];
-      state.biometricEnabled = d.biometricEnabled || false;
-    }
-  } catch(e) {}
-}
-function saveState() {
-  localStorage.setItem('kv_data', JSON.stringify({
-    passwords: state.passwords,
-    biometricEnabled: state.biometricEnabled,
-  }));
+function autoCat(n,u){
+  const s=(n+u).toLowerCase();
+  if(/facebook|instagram|twitter|x\.com|tiktok|snap|linkedin|reddit|discord|telegram|whatsapp|mastodon/.test(s))return'social';
+  if(/bank|paypal|credit|finance|invest|coinbase|robinhood|stripe|venmo|cash|crypto/.test(s))return'finance';
+  if(/amazon|ebay|etsy|walmart|target|aliexpress|shopify|shop/.test(s))return'shopping';
+  if(/slack|notion|jira|atlassian|office|microsoft|zoom|teams|github|gitlab/.test(s))return'work';
+  if(/gmail|yahoo|mail|outlook|proton|icloud|fastmail/.test(s))return'email';
+  if(/netflix|spotify|youtube|hulu|disney|prime|twitch|apple\.tv|stream/.test(s))return'streaming';
+  if(/steam|epic|riot|blizzard|playstation|xbox|game|itch\.io/.test(s))return'gaming';
+  return'other';
 }
 
-function getPin() { return localStorage.getItem('kv_pin') || ''; }
-function setPin(p) { localStorage.setItem('kv_pin', p); }
-function isSetup() { return !!getPin(); }
+/* ═══════════════ STATE ═══════════════ */
+let DB={passwords:[],bioEnabled:false};
+let actCat='all', editId=null, selCat='other', parsed=[];
 
-// ══════════════════════════════════════════════════
-// SCREEN MANAGEMENT
-// ══════════════════════════════════════════════════
-function showScreen(id) {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(id).classList.add('active');
+function load(){try{const d=JSON.parse(localStorage.getItem('kv3')||'{}');if(d.passwords)DB=d;}catch(e){}}
+function save(){localStorage.setItem('kv3',JSON.stringify(DB));}
+function getPin(){return localStorage.getItem('kv_pin')||'';}
+function setPin(p){localStorage.setItem('kv_pin',p);}
+
+/* ═══════════════ SCREENS ═══════════════ */
+function show(id){document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active');}
+
+/* ═══════════════ SETUP ═══════════════ */
+let spv='',spc='',sph='create';
+function goS(n){document.querySelectorAll('.sc').forEach(c=>c.classList.remove('on'));document.getElementById('s'+n).classList.add('on');}
+function sp(d){
+  if(spv.length>=6)return;
+  spv+=d;dots('sDots',spv.length);
+  if(spv.length===6)setTimeout(()=>{
+    if(sph==='create'){spc=spv;spv='';sph='confirm';document.getElementById('s2h').textContent='Confirm PIN';document.getElementById('s2p').textContent='Re-enter the same PIN.';dots('sDots',0);}
+    else{if(spv===spc){setPin(spc);goS(3);}else{errDots('sDots');spv='';setTimeout(()=>dots('sDots',0),550);toast('PINs don\'t match');}spv='';}
+  },170);
+}
+function sd(){spv=spv.slice(0,-1);dots('sDots',spv.length);}
+async function setupBio(){const ok=await regBio();if(ok){DB.bioEnabled=true;save();toast('Biometrics enabled 🎉');}else toast('Not supported — PIN only');finishSetup();}
+function finishSetup(){save();show('lockScreen');if(DB.bioEnabled||localStorage.getItem('kv_cred'))setTimeout(trigBio,650);}
+
+/* ═══════════════ LOCK ═══════════════ */
+let lpv='';
+function lp(d){
+  if(lpv.length>=6)return;
+  lpv+=d;dots('lDots',lpv.length);
+  if(lpv.length===6)setTimeout(()=>{
+    if(lpv===getPin())unlock();else{errDots('lDots');toast('Wrong PIN');}
+    lpv='';dots('lDots',0);
+  },170);
+}
+function ld(){lpv=lpv.slice(0,-1);dots('lDots',lpv.length);}
+function dots(id,n){document.querySelectorAll('#'+id+' .dot').forEach((d,i)=>{d.classList.toggle('on',i<n);d.classList.remove('err');});}
+function errDots(id){document.querySelectorAll('#'+id+' .dot').forEach(d=>{d.classList.remove('on');d.classList.add('err');});}
+function unlock(){show('mainScreen');renderChips();renderList();}
+function lockV(){lpv='';dots('lDots',0);show('lockScreen');}
+
+/* ═══════════════ BIOMETRICS ═══════════════ */
+async function regBio(){
+  if(!window.PublicKeyCredential)return false;
+  try{const c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'KeyVault',id:location.hostname||'localhost'},user:{id:new Uint8Array(16),name:'kv',displayName:'KeyVault'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000}});if(c)localStorage.setItem('kv_cred',btoa(String.fromCharCode(...new Uint8Array(c.rawId))));return!!c;}catch(e){return false;}
+}
+async function trigBio(){
+  const raw=localStorage.getItem('kv_cred');if(!raw){toast('Biometrics not set up');return;}
+  try{const id=Uint8Array.from(atob(raw),c=>c.charCodeAt(0));const a=await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{id,type:'public-key'}],userVerification:'required',timeout:60000}});if(a)unlock();}catch(e){if(e.name!=='NotAllowedError')toast('Biometric failed — use PIN');}
 }
 
-// ══════════════════════════════════════════════════
-// SETUP FLOW
-// ══════════════════════════════════════════════════
-let setupPinVal = '';
-let confirmPin = '';
-let setupPhase = 'create'; // 'create' | 'confirm'
+/* ═══════════════ RENDER ═══════════════ */
+function renderChips(){
+  const cnt={all:DB.passwords.length};CATS.forEach(c=>{cnt[c.id]=DB.passwords.filter(p=>p.cat===c.id).length;});
+  document.getElementById('chips').innerHTML=
+    `<div class="chip ${actCat==='all'?'on':''}" onclick="fCat('all')">All <span class="n">${cnt.all}</span></div>`+
+    CATS.filter(c=>cnt[c.id]>0).map(c=>`<div class="chip ${actCat===c.id?'on':''}" onclick="fCat('${c.id}')">${c.ico} ${c.label} <span class="n">${cnt[c.id]}</span></div>`).join('');
+}
+function fCat(id){actCat=id;renderChips();renderList();}
+function renderList(){
+  const q=document.getElementById('sbox').value.toLowerCase();
+  const items=DB.passwords.filter(p=>(actCat==='all'||p.cat===actCat)&&(!q||p.name.toLowerCase().includes(q)||(p.user||'').toLowerCase().includes(q)));
+  const el=document.getElementById('plist');
+  if(!items.length){el.innerHTML=`<div class="empty"><div class="ei">${DB.passwords.length?'🔍':'🔐'}</div><h3>${DB.passwords.length?'No results':'Vault is empty'}</h3><p>${DB.passwords.length?'Try a different search.':'Tap + to add your first password.'}</p></div>`;return;}
+  if(actCat==='all'&&!q){const g={};items.forEach(p=>{g[p.cat]=g[p.cat]||[];g[p.cat].push(p);});el.innerHTML=Object.entries(g).map(([cid,pws])=>{const c=CATS.find(x=>x.id===cid)||CATS[7];return`<div class="slbl">${c.ico} ${c.label}</div>${pws.map(pcard).join('')}`;}).join('');}
+  else el.innerHTML=items.map(pcard).join('');
+}
+function pcard(p){
+  const c=CATS.find(x=>x.id===p.cat)||CATS[7];
+  return`<div class="pcard ${p.cat}" onclick="viewPW('${p.id}')"><div class="av ${p.cat}">${c.ico}</div><div class="pmeta"><div class="pname">${esc(p.name)}</div><div class="pusr">${esc(p.user||'—')}</div></div><div class="pbtns"><button class="pbtn" onclick="event.stopPropagation();cp('${esc(p.pass)}',this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button class="pbtn" onclick="event.stopPropagation();openAdd('${p.id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button></div></div>`;
+}
+document.getElementById('plist').addEventListener('scroll',function(){document.getElementById('abar').classList.toggle('shd',this.scrollTop>8);});
 
-function nextSetupStep() {
-  state.setupStep++;
-  document.querySelectorAll('.setup-step').forEach(s => s.classList.remove('active'));
-  document.getElementById('setupStep' + state.setupStep).classList.add('active');
+/* ═══════════════ ADD/EDIT ═══════════════ */
+function renderCatGrid(){document.getElementById('catgrid').innerHTML=CATS.map(c=>`<div class="copt ${c.id===selCat?'sel':''}" onclick="pickCat('${c.id}')"><span class="ico">${c.ico}</span>${c.label}</div>`).join('');}
+function pickCat(id){selCat=id;renderCatGrid();}
+function openAdd(id=null){
+  editId=id;const p=id?DB.passwords.find(x=>x.id===id):null;
+  document.getElementById('mAddT').textContent=p?'Edit Password':'Add Password';
+  document.getElementById('fN').value=p?.name||'';document.getElementById('fU').value=p?.user||'';
+  document.getElementById('fP').value=p?.pass||'';document.getElementById('fP').type='password';
+  document.getElementById('fURL').value=p?.url||'';document.getElementById('fNotes').value=p?.notes||'';
+  selCat=p?.cat||'other';renderCatGrid();calcStr();
+  document.getElementById('delBtn').style.display=p?'block':'none';
+  openM('mAdd');
+}
+function savePW(){
+  const name=document.getElementById('fN').value.trim(),pass=document.getElementById('fP').value;
+  if(!name||!pass){toast('Name and password are required');return;}
+  const e={id:editId||uid(),name,user:document.getElementById('fU').value.trim(),pass,url:document.getElementById('fURL').value.trim(),notes:document.getElementById('fNotes').value.trim(),cat:selCat,ts:Date.now()};
+  if(editId){const i=DB.passwords.findIndex(x=>x.id===editId);DB.passwords[i]=e;}else DB.passwords.unshift(e);
+  save();closeM('mAdd');renderChips();renderList();toast(editId?'Updated ✓':'Saved 🔐');
+}
+function deletePW(){if(!editId)return;DB.passwords=DB.passwords.filter(p=>p.id!==editId);save();closeM('mAdd');renderChips();renderList();toast('Deleted');}
+
+/* ═══════════════ VIEW ═══════════════ */
+let vs=false;
+function viewPW(id){
+  const p=DB.passwords.find(x=>x.id===id);if(!p)return;
+  const c=CATS.find(x=>x.id===p.cat)||CATS[7];vs=false;
+  document.getElementById('viewBody').innerHTML=`
+    <div class="vav ${p.cat}">${c.ico}</div>
+    <div class="vname">${esc(p.name)}</div>
+    <div class="vcr"><span class="cbadge ${p.cat}">${c.ico} ${c.label}</span></div>
+    ${p.user?`<div class="drow"><div><div class="dlbl">Username / Email</div><div class="dval">${esc(p.user)}</div></div><button class="cpbtn" onclick="cp('${esc(p.user)}',this)">Copy</button></div>`:''}
+    <div class="drow"><div style="flex:1;min-width:0"><div class="dlbl">Password</div><div class="dval" id="vPW" style="color:var(--t3)">••••••••••••</div></div>
+    <div style="display:flex;gap:4px;flex-shrink:0"><button class="cpbtn" onclick="tvpw('${btoa(encodeURIComponent(p.pass))}',this)">Show</button><button class="cpbtn" onclick="cp('${esc(p.pass)}',this)">Copy</button></div></div>
+    ${p.url?`<div class="drow"><div><div class="dlbl">URL</div><div class="dval" style="color:var(--cyan)">${esc(p.url)}</div></div><a href="${esc(p.url)}" target="_blank" rel="noopener"><button class="cpbtn">Open</button></a></div>`:''}
+    ${p.notes?`<div class="drow"><div><div class="dlbl">Notes</div><div class="dval">${esc(p.notes)}</div></div></div>`:''}
+    <button class="btn bghost" style="margin-top:13px" onclick="closeM('mView');openAdd('${p.id}')">✏️ Edit Password</button>`;
+  openM('mView');
+}
+function tvpw(enc,btn){vs=!vs;document.getElementById('vPW').textContent=vs?decodeURIComponent(atob(enc)):'••••••••••••';document.getElementById('vPW').style.color=vs?'var(--text)':'var(--t3)';btn.textContent=vs?'Hide':'Show';}
+
+/* ═══════════════ GENERATOR ═══════════════ */
+function bpw(len,u,l,n,s){let c='';if(u)c+='ABCDEFGHIJKLMNOPQRSTUVWXYZ';if(l)c+='abcdefghijklmnopqrstuvwxyz';if(n)c+='0123456789';if(s)c+='!@#$%^&*()_+-=[]{}|;:,.<>?';if(!c)c='abcdefghijklmnopqrstuvwxyz';const a=new Uint32Array(len);crypto.getRandomValues(a);return[...a].map(v=>c[v%c.length]).join('');}
+function openGen(){runGen();openM('mGen');}
+function runGen(){document.getElementById('gout').textContent=bpw(+document.getElementById('lenr').value,document.getElementById('gU').checked,document.getElementById('gL').checked,document.getElementById('gN').checked,document.getElementById('gS').checked);}
+function copyGen(){const t=document.getElementById('gout').textContent;navigator.clipboard.writeText(t).then(()=>toast('Copied!'));}
+function quickGen(){const p=bpw(18,true,true,true,true);document.getElementById('fP').value=p;document.getElementById('fP').type='text';calcStr();}
+function calcStr(){const v=document.getElementById('fP').value;let s=0;if(v.length>=8)s++;if(v.length>=14)s++;if(/[A-Z]/.test(v))s++;if(/[0-9]/.test(v))s++;if(/[^A-Za-z0-9]/.test(v))s++;const f=document.getElementById('stf');f.style.width=(s/5*100)+'%';f.style.background=['','#f43f5e','#fb923c','#fb923c','#34d399','#22d3ee'][s]||'#333';}
+function toggleEye(id){const e=document.getElementById(id);e.type=e.type==='password'?'text':'password';}
+
+/* ═══════════════ IMPORT ═══════════════ */
+function openImport(){parsed=[];hideP();openM('mImport');}
+function hideP(){document.getElementById('iprev1').classList.remove('show');document.getElementById('iprev2').classList.remove('show');}
+function switchTab(t,btn){
+  document.querySelectorAll('.itab').forEach(b=>b.classList.remove('on'));btn.classList.add('on');
+  document.getElementById('tabG').style.display=t==='google'?'':'none';
+  document.getElementById('tabC').style.display=t==='csv'?'':'none';
+  document.getElementById('tabM').style.display=t==='manual'?'':'none';
 }
 
-function setupPinPress(d) {
-  if (setupPinVal.length >= 6) return;
-  setupPinVal += d;
-  updatePinDots('setupPinDisplay', setupPinVal.length);
-  if (setupPinVal.length === 6) {
-    setTimeout(() => {
-      if (setupPhase === 'create') {
-        confirmPin = setupPinVal;
-        setupPinVal = '';
-        setupPhase = 'confirm';
-        document.querySelector('#setupStep2 .setup-title').textContent = 'Confirm PIN';
-        document.querySelector('#setupStep2 .setup-sub').textContent = 'Enter your PIN again to confirm.';
-        updatePinDots('setupPinDisplay', 0);
-      } else {
-        if (setupPinVal === confirmPin) {
-          setPin(confirmPin);
-          nextSetupStep();
-        } else {
-          errorPinDots('setupPinDisplay');
-          setupPinVal = '';
-          setTimeout(() => updatePinDots('setupPinDisplay', 0), 600);
-        }
-        setupPinVal = '';
-      }
-    }, 200);
+// Drag & drop
+const dz=document.getElementById('dz');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('drag');const f=e.dataTransfer.files[0];if(f)handleFile(f);});
+
+function handleFile(f){if(!f)return;const r=new FileReader();r.onload=e=>parseCSV(e.target.result);r.readAsText(f);}
+
+function parseCSV(raw){
+  const lines=raw.trim().split(/\r?\n/);
+  if(lines.length<2){toast('CSV appears empty');return;}
+  const hdr=lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,'').toLowerCase());
+  const cm={};
+  hdr.forEach((h,i)=>{
+    if(['name','title','site','app','service'].includes(h))cm.name=i;
+    if(['username','user','login','email','account'].includes(h))cm.user=i;
+    if(['password','pass','pwd','secret'].includes(h))cm.pass=i;
+    if(['url','website','web','link','origin'].includes(h))cm.url=i;
+    if(['note','notes','comment','memo'].includes(h))cm.notes=i;
+  });
+  if(cm.pass===undefined){toast('No password column found in CSV');return;}
+  parsed=[];
+  for(let i=1;i<lines.length;i++){
+    const cols=csvLine(lines[i]);
+    if(!cols.length||cols.every(c=>!c))continue;
+    const name=(cols[cm.name]||'').replace(/^"|"$/g,'').trim()||'Imported '+i;
+    const user=(cols[cm.user]||'').replace(/^"|"$/g,'').trim();
+    const pass=(cols[cm.pass]||'').replace(/^"|"$/g,'').trim();
+    const url=(cols[cm.url]||'').replace(/^"|"$/g,'').trim();
+    const notes=(cols[cm.notes]||'').replace(/^"|"$/g,'').trim();
+    if(!pass)continue;
+    parsed.push({id:uid(),name,user,pass,url,notes,cat:autoCat(name,url),ts:Date.now()});
   }
+  if(!parsed.length){toast('No valid entries found');return;}
+  // Show preview in both tabs
+  ['iprev1','iprev2'].forEach(id=>document.getElementById(id).classList.add('show'));
+  document.getElementById('pc1').innerHTML=`Found <span>${parsed.length}</span> passwords ready to import`;
+  document.getElementById('ps1').innerHTML=parsed.slice(0,3).map(p=>`${p.name}${p.user?' — '+p.user:''}`).join('<br>')+(parsed.length>3?`<br>…and ${parsed.length-3} more`:'');
+  document.getElementById('pc2').innerHTML=`Found <span style="color:var(--cyan)">${parsed.length}</span> passwords ready to import`;
 }
-function setupPinDel() {
-  setupPinVal = setupPinVal.slice(0, -1);
-  updatePinDots('setupPinDisplay', setupPinVal.length);
-}
+function csvLine(line){const r=[];let cur='',inQ=false;for(const ch of line){if(ch==='"')inQ=!inQ;else if(ch===','&&!inQ){r.push(cur);cur='';}else cur+=ch;}r.push(cur);return r;}
 
-async function setupBiometric() {
-  const supported = await checkBiometricSupport();
-  if (supported) {
-    try {
-      await registerBiometric();
-      state.biometricEnabled = true;
-      saveState();
-      showToast('Biometrics enabled! 🎉');
-    } catch(e) {
-      showToast('Biometric setup failed. Using PIN only.');
-    }
-  } else {
-    showToast('Biometrics not available on this device.');
-  }
-  finishSetup();
+function doImport(){
+  if(!parsed.length){toast('Nothing to import');return;}
+  let added=0,skip=0;
+  parsed.forEach(p=>{
+    if(DB.passwords.find(x=>x.name===p.name&&x.user===p.user&&x.pass===p.pass)){skip++;return;}
+    DB.passwords.unshift(p);added++;
+  });
+  save();closeM('mImport');renderChips();renderList();
+  toast(`Imported ${added} passwords${skip?` (${skip} duplicates skipped)`:''} 🎉`);
 }
+function manImport(){const r=document.getElementById('manCSV').value;if(!r.trim()){toast('Paste CSV data first');return;}parseCSV(r);}
 
-function finishSetup() {
-  saveState();
-  showScreen('lockScreen');
-  if (state.biometricEnabled) setTimeout(triggerBiometric, 800);
-}
-
-// ══════════════════════════════════════════════════
-// LOCK SCREEN
-// ══════════════════════════════════════════════════
-let lockPinVal = '';
-
-function lockPinPress(d) {
-  if (lockPinVal.length >= 6) return;
-  lockPinVal += d;
-  updatePinDots('lockPinDisplay', lockPinVal.length);
-  if (lockPinVal.length === 6) {
-    setTimeout(() => {
-      if (lockPinVal === getPin()) {
-        unlockVault();
-      } else {
-        errorPinDots('lockPinDisplay');
-        lockPinVal = '';
-        setTimeout(() => updatePinDots('lockPinDisplay', 0), 600);
-        showToast('Wrong PIN. Try again.');
-      }
-      lockPinVal = '';
-    }, 200);
-  }
-}
-function lockPinDel() {
-  lockPinVal = lockPinVal.slice(0, -1);
-  updatePinDots('lockPinDisplay', lockPinVal.length);
-}
-
-function updatePinDots(id, filled) {
-  const dots = document.querySelectorAll('#' + id + ' .pin-dot');
-  dots.forEach((d, i) => {
-    d.classList.toggle('filled', i < filled);
-    d.classList.remove('error');
+/* ═══════════════ UTILS ═══════════════ */
+function cp(text,btn){
+  navigator.clipboard.writeText(text).then(()=>{
+    if(btn){const o=btn.textContent;btn.textContent='Copied!';btn.classList.add('ok');setTimeout(()=>{btn.textContent=o;btn.classList.remove('ok');},2000);}
+    toast('Copied ✓');
   });
 }
-function errorPinDots(id) {
-  document.querySelectorAll('#' + id + ' .pin-dot').forEach(d => {
-    d.classList.remove('filled');
-    d.classList.add('error');
-  });
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400);}
+function esc(s){if(!s)return'';return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
+function openM(id){document.getElementById(id).classList.add('open');}
+function closeM(id){document.getElementById(id).classList.remove('open');}
+document.querySelectorAll('.overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
+
+/* ═══════════════ INIT ═══════════════ */
+function init(){
+  load();
+  if(!getPin())show('setupScreen');
+  else{show('lockScreen');if(DB.bioEnabled||localStorage.getItem('kv_cred'))setTimeout(trigBio,650);}
 }
-
-function unlockVault() {
-  lockPinVal = '';
-  updatePinDots('lockPinDisplay', 0);
-  showScreen('mainScreen');
-  renderStats();
-  renderList();
-}
-
-function lockVault() {
-  lockPinVal = '';
-  updatePinDots('lockPinDisplay', 0);
-  showScreen('lockScreen');
-}
-
-// ══════════════════════════════════════════════════
-// BIOMETRIC (WebAuthn)
-// ══════════════════════════════════════════════════
-async function checkBiometricSupport() {
-  return !!(window.PublicKeyCredential && navigator.credentials);
-}
-
-async function registerBiometric() {
-  // Simplified WebAuthn registration for demo
-  const cred = await navigator.credentials.create({
-    publicKey: {
-      challenge: crypto.getRandomValues(new Uint8Array(32)),
-      rp: { name: 'KeyVault', id: location.hostname || 'localhost' },
-      user: { id: new Uint8Array(16), name: 'user@keyvault', displayName: 'KeyVault User' },
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-      authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
-      timeout: 60000,
-    }
-  });
-  if (cred) localStorage.setItem('kv_credId', btoa(String.fromCharCode(...new Uint8Array(cred.rawId))));
-}
-
-async function triggerBiometric() {
-  if (!state.biometricEnabled && !localStorage.getItem('kv_credId')) {
-    showToast('Biometrics not set up. Use PIN.');
-    return;
-  }
-  try {
-    const credId = localStorage.getItem('kv_credId');
-    if (!credId) { showToast('Please set up biometrics first.'); return; }
-    const credIdBytes = Uint8Array.from(atob(credId), c => c.charCodeAt(0));
-    const assertion = await navigator.credentials.get({
-      publicKey: {
-        challenge: crypto.getRandomValues(new Uint8Array(32)),
-        allowCredentials: [{ id: credIdBytes, type: 'public-key' }],
-        userVerification: 'required',
-        timeout: 60000,
-      }
-    });
-    if (assertion) unlockVault();
-  } catch(e) {
-    if (e.name !== 'NotAllowedError') showToast('Biometric failed. Use PIN.');
-  }
-}
-
-// ══════════════════════════════════════════════════
-// PASSWORD CRUD
-// ══════════════════════════════════════════════════
-let selectedCatId = 'other';
-
-function openAddModal(id = null) {
-  state.editingId = id;
-  const pw = id ? state.passwords.find(p => p.id === id) : null;
-  document.getElementById('modalTitle').textContent = pw ? 'Edit Password' : 'Add Password';
-  document.getElementById('fName').value = pw ? pw.name : '';
-  document.getElementById('fUser').value = pw ? pw.user : '';
-  document.getElementById('fPass').value = pw ? pw.pass : '';
-  document.getElementById('fUrl').value = pw ? (pw.url || '') : '';
-  document.getElementById('fNotes').value = pw ? (pw.notes || '') : '';
-  document.getElementById('deleteBtn').style.display = pw ? 'block' : 'none';
-  selectedCatId = pw ? pw.category : 'other';
-  renderCatGrid();
-  updateStrength();
-  openModal('addModal');
-}
-
-function renderCatGrid() {
-  const grid = document.getElementById('catGrid');
-  grid.innerHTML = CATEGORIES.map(c => `
-    <div class="cat-option ${c.id === selectedCatId ? 'selected' : ''}" onclick="selectCat('${c.id}')">
-      <span class="emoji">${c.emoji}</span>
-      <span>${c.label}</span>
-    </div>
-  `).join('');
-}
-
-function selectCat(id) {
-  selectedCatId = id;
-  renderCatGrid();
-}
-
-function savePassword() {
-  const name = document.getElementById('fName').value.trim();
-  const user = document.getElementById('fUser').value.trim();
-  const pass = document.getElementById('fPass').value;
-  if (!name || !pass) { showToast('Name and password are required!'); return; }
-
-  if (state.editingId) {
-    const idx = state.passwords.findIndex(p => p.id === state.editingId);
-    if (idx !== -1) {
-      state.passwords[idx] = { ...state.passwords[idx], name, user, pass,
-        url: document.getElementById('fUrl').value.trim(),
-        notes: document.getElementById('fNotes').value.trim(),
-        category: selectedCatId, updated: Date.now() };
-    }
-    showToast('Password updated ✓');
-  } else {
-    state.passwords.unshift({
-      id: crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36),
-      name, user, pass,
-      url: document.getElementById('fUrl').value.trim(),
-      notes: document.getElementById('fNotes').value.trim(),
-      category: selectedCatId,
-      created: Date.now(), updated: Date.now()
-    });
-    showToast('Password saved 🔐');
-  }
-  saveState();
-  closeModal('addModal');
-  renderStats();
-  renderList();
-}
-
-function deletePassword() {
-  if (!state.editingId) return;
-  state.passwords = state.passwords.filter(p => p.id !== state.editingId);
-  saveState();
-  closeModal('addModal');
-  renderStats();
-  renderList();
-  showToast('Deleted.');
-}
-
-// ══════════════════════════════════════════════════
-// VIEW PASSWORD
-// ══════════════════════════════════════════════════
-function viewPassword(id) {
-  const pw = state.passwords.find(p => p.id === id);
-  if (!pw) return;
-  const cat = CATEGORIES.find(c => c.id === pw.category) || CATEGORIES[7];
-  const body = document.getElementById('viewModalBody');
-  body.innerHTML = `
-    <div class="view-avatar cat-${pw.category}">${cat.emoji}</div>
-    <div class="view-name">${esc(pw.name)}</div>
-    <div class="view-cat"><span class="cat-badge cat-${pw.category}">${cat.emoji} ${cat.label}</span></div>
-    ${pw.user ? `
-    <div class="detail-row">
-      <div><div class="detail-label">Username / Email</div><div class="detail-value">${esc(pw.user)}</div></div>
-      <button class="copy-btn" onclick="copyField('${esc(pw.user)}', this)">Copy</button>
-    </div>` : ''}
-    <div class="detail-row">
-      <div style="flex:1;min-width:0;">
-        <div class="detail-label">Password</div>
-        <div class="detail-value" id="viewPwText">••••••••••••</div>
-      </div>
-      <div style="display:flex;gap:6px;flex-shrink:0;">
-        <button class="copy-btn" onclick="toggleViewPw('${btoa(encodeURIComponent(pw.pass))}')">Show</button>
-        <button class="copy-btn" onclick="copyField('${esc(pw.pass)}', this)">Copy</button>
-      </div>
-    </div>
-    ${pw.url ? `
-    <div class="detail-row">
-      <div><div class="detail-label">URL</div><div class="detail-value" style="color:var(--accent)">${esc(pw.url)}</div></div>
-      <a href="${esc(pw.url)}" target="_blank" rel="noopener" style="text-decoration:none"><button class="copy-btn">Open</button></a>
-    </div>` : ''}
-    ${pw.notes ? `
-    <div class="detail-row">
-      <div><div class="detail-label">Notes</div><div class="detail-value">${esc(pw.notes)}</div></div>
-    </div>` : ''}
-    <button class="btn-primary" style="margin-top:16px;background:var(--surface3);color:var(--text);border:1px solid var(--border);" onclick="closeModal('viewModal');openAddModal('${pw.id}')">✏️ Edit</button>
-  `;
-  openModal('viewModal');
-}
-
-let viewPwShown = false;
-function toggleViewPw(encoded) {
-  const el = document.getElementById('viewPwText');
-  viewPwShown = !viewPwShown;
-  el.textContent = viewPwShown ? decodeURIComponent(atob(encoded)) : '••••••••••••';
-}
-
-function copyField(text, btn) {
-  navigator.clipboard.writeText(text).then(() => {
-    if (btn) { btn.textContent = 'Copied!'; btn.classList.add('copied'); setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000); }
-    showToast('Copied to clipboard!');
-  });
-}
-
-// ══════════════════════════════════════════════════
-// RENDER
-// ══════════════════════════════════════════════════
-function renderStats() {
-  const bar = document.getElementById('statsBar');
-  const counts = { all: state.passwords.length };
-  CATEGORIES.forEach(c => {
-    counts[c.id] = state.passwords.filter(p => p.category === c.id).length;
-  });
-  bar.innerHTML = `
-    <div class="stat-chip ${state.selectedCat === 'all' ? 'active' : ''}" onclick="filterCat('all')">
-      All <span class="count">${counts.all}</span>
-    </div>
-    ${CATEGORIES.filter(c => counts[c.id] > 0).map(c => `
-      <div class="stat-chip ${state.selectedCat === c.id ? 'active' : ''}" onclick="filterCat('${c.id}')">
-        ${c.emoji} ${c.label} <span class="count">${counts[c.id]}</span>
-      </div>
-    `).join('')}
-  `;
-}
-
-function filterCat(id) {
-  state.selectedCat = id;
-  renderStats();
-  renderList();
-}
-
-function renderList() {
-  const q = document.getElementById('searchInput').value.toLowerCase();
-  let items = state.passwords.filter(p => {
-    const matchCat = state.selectedCat === 'all' || p.category === state.selectedCat;
-    const matchQ = !q || p.name.toLowerCase().includes(q) || (p.user||'').toLowerCase().includes(q);
-    return matchCat && matchQ;
-  });
-
-  const list = document.getElementById('pwList');
-  if (items.length === 0) {
-    list.innerHTML = `
-      <div class="empty-state">
-        <div class="emoji">${state.passwords.length === 0 ? '🔐' : '🔍'}</div>
-        <h3>${state.passwords.length === 0 ? 'Your vault is empty' : 'No results found'}</h3>
-        <p>${state.passwords.length === 0 ? 'Tap the + button to add your first password.' : 'Try a different search term.'}</p>
-      </div>`;
-    return;
-  }
-
-  // Group by category
-  if (state.selectedCat === 'all' && !q) {
-    const groups = {};
-    items.forEach(p => { if (!groups[p.category]) groups[p.category] = []; groups[p.category].push(p); });
-    list.innerHTML = Object.entries(groups).map(([catId, pws]) => {
-      const cat = CATEGORIES.find(c => c.id === catId) || CATEGORIES[7];
-      return `<div class="pw-section-title">${cat.emoji} ${cat.label}</div>` + pws.map(p => pwCard(p)).join('');
-    }).join('');
-  } else {
-    list.innerHTML = items.map(p => pwCard(p)).join('');
-  }
-}
-
-function pwCard(p) {
-  const cat = CATEGORIES.find(c => c.id === p.category) || CATEGORIES[7];
-  const initials = p.name.slice(0,2).toUpperCase();
-  return `
-    <div class="pw-card card-${p.category}" onclick="viewPassword('${p.id}')">
-      <div class="pw-avatar cat-${p.category}">${cat.emoji}</div>
-      <div class="pw-info">
-        <div class="pw-name">${esc(p.name)}</div>
-        <div class="pw-user">${esc(p.user || '—')}</div>
-      </div>
-      <div class="pw-actions">
-        <button class="pw-action-btn" onclick="event.stopPropagation();copyField('${esc(p.pass)}', this)" title="Copy password">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-          </svg>
-        </button>
-        <button class="pw-action-btn" onclick="event.stopPropagation();openAddModal('${p.id}')" title="Edit">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
-            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
-          </svg>
-        </button>
-      </div>
-    </div>
-  `;
-}
-
-// ══════════════════════════════════════════════════
-// PASSWORD STRENGTH
-// ══════════════════════════════════════════════════
-function updateStrength() {
-  const pw = document.getElementById('fPass').value;
-  let score = 0;
-  if (pw.length >= 8) score++;
-  if (pw.length >= 12) score++;
-  if (/[A-Z]/.test(pw)) score++;
-  if (/[0-9]/.test(pw)) score++;
-  if (/[^A-Za-z0-9]/.test(pw)) score++;
-  const colors = ['', '#ef4444', '#f59e0b', '#f59e0b', '#10b981', '#10b981'];
-  const fill = document.getElementById('strengthFill');
-  fill.style.width = (score / 5 * 100) + '%';
-  fill.style.background = colors[score] || '#333';
-}
-
-// ══════════════════════════════════════════════════
-// GENERATOR
-// ══════════════════════════════════════════════════
-function generatePassword() {
-  const pw = buildPassword(16, true, true, true, true);
-  document.getElementById('fPass').value = pw;
-  updateStrength();
-}
-
-function buildPassword(len, upper, lower, nums, syms) {
-  let chars = '';
-  if (upper) chars += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  if (lower) chars += 'abcdefghijklmnopqrstuvwxyz';
-  if (nums)  chars += '0123456789';
-  if (syms)  chars += '!@#$%^&*()_+-=[]{}|;:,.<>?';
-  if (!chars) chars = 'abcdefghijklmnopqrstuvwxyz';
-  let pw = '';
-  const arr = new Uint32Array(len);
-  crypto.getRandomValues(arr);
-  for (let i = 0; i < len; i++) pw += chars[arr[i] % chars.length];
-  return pw;
-}
-
-function openPassGen() { runGenerator(); openModal('genModal'); }
-function runGenerator() {
-  const pw = buildPassword(
-    parseInt(document.getElementById('lenSlider').value),
-    document.getElementById('genUpper').checked,
-    document.getElementById('genLower').checked,
-    document.getElementById('genNums').checked,
-    document.getElementById('genSyms').checked
-  );
-  document.getElementById('genOutput').textContent = pw;
-}
-function copyGenerated() {
-  const pw = document.getElementById('genOutput').textContent;
-  navigator.clipboard.writeText(pw).then(() => showToast('Password copied!'));
-}
-
-// ══════════════════════════════════════════════════
-// MODAL HELPERS
-// ══════════════════════════════════════════════════
-function openModal(id) { document.getElementById(id).classList.add('open'); }
-function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-document.querySelectorAll('.modal-overlay').forEach(m => {
-  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
-});
-
-function togglePwVis(inputId, btn) {
-  const input = document.getElementById(inputId);
-  input.type = input.type === 'password' ? 'text' : 'password';
-}
-
-function showToast(msg) {
-  const t = document.getElementById('toast');
-  t.textContent = msg;
-  t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2500);
-}
-
-function esc(s) {
-  if (!s) return '';
-  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-}
-
-// Scroll-based header border
-document.getElementById('pwList')?.addEventListener('scroll', function() {
-  document.getElementById('appHeader').classList.toggle('scrolled', this.scrollTop > 10);
-});
-
-// ══════════════════════════════════════════════════
-// INIT
-// ══════════════════════════════════════════════════
-function init() {
-  loadState();
-  if (!isSetup()) {
-    showScreen('setupScreen');
-  } else {
-    showScreen('lockScreen');
-    if (state.biometricEnabled || localStorage.getItem('kv_credId')) {
-      setTimeout(triggerBiometric, 600);
-    }
-  }
-  // Pre-populate cat grid
-  renderCatGrid();
-}
-
 init();
-
-// Register service worker for PWA / offline
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
